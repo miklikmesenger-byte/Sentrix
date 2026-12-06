@@ -1,15 +1,18 @@
-# Sentrix — Project Phantom
+# Sentrix — Project Nova
+Created by MrMajk. Local-first security, system diagnostics and Minecraft toolbox.
 
-Created by MrMajk.
+## Latest: 3.5.0 — Project Nova
+- [Portable ZIP (recommended)](https://raw.githubusercontent.com/miklikmesenger-byte/Sentrix/main/downloads/Sentrix-3.5-Nova-Portable.zip)
+- [Standalone JAR](https://raw.githubusercontent.com/miklikmesenger-byte/Sentrix/main/downloads/Sentrix-3.5-Nova.jar)
+- [Testing report](releases/3.5.0.md)
 
-## Download v3.4.0
+Java 21 required. Extract the portable ZIP and run Start-Sentrix.bat (Windows) or Start-Sentrix.sh (Linux).
+Nova adds result search, visible flagged selection, CSV export, scan ETA, refreshed file picker, additional Minecraft crash diagnoses and Nova cobalt theme.
+267 assertions passed on headless Linux. Windows desktop gestures and live hosted updates remain unverified. Static analysis cannot guarantee safety.
 
-[Download Sentrix-3.4-Phantom.jar](https://raw.githubusercontent.com/miklikmesenger-byte/Sentrix/main/downloads/Sentrix-3.4-Phantom.jar)
+SHA-256 (JAR): `d9597ae927dc6673e0983a3269497aa49425642079937e0a67aa83a41431eb01`
+SHA-256 (portable ZIP): `4f8c195a11187caafd3f31224b3b34f58d958ebb1a7a03ce46bb6be7e6f97541`
 
-Requires Java 21. Run `java -jar Sentrix-3.4-Phantom.jar` or open it with Java.
-
-[Release notes](https://github.com/miklikmesenger-byte/Sentrix/releases/tag/v3.4.0)
-
-SHA-256: `c3af94d7a18db13b5511417bdd0ef573b3293b101a69f5589b396290d95c43c5`
-
-Local static scanning, Minecraft Toolbox, Skin Studio, and system diagnostics. Static analysis cannot guarantee safety. 246 assertions passed on Linux; Windows desktop gestures and live cloud hosting are unverified.
+## Previous versions
+- [3.4 Phantom JAR](https://raw.githubusercontent.com/miklikmesenger-byte/Sentrix/main/downloads/Sentrix-3.4-Phantom.jar)
+- [3.4 release notes](https://github.com/miklikmesenger-byte/Sentrix/releases/tag/v3.4.0)
