@@ -1,0 +1,8 @@
+[package]
+name = "sentrix-scanner"
+version = "4.0.0"
+edition = "2021"
+[dependencies]
+sha2 = "0.10"
+serde_json = "1.0"
+walkdir = "2.5"
