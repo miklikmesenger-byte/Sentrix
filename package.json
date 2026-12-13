@@ -1,1 +1,61 @@
-{"name":"sentrix-eclipse","version":"4.0.0","description":"Sentrix Eclipse desktop security workbench","private":true,"main":"electron/main.cjs","scripts":{"dev":"vite --host 127.0.0.1","build":"tsc --noEmit && vite build","start":"electron .","dist":"npm run build && electron-builder --win nsis portable --x64","test":"node --test tests/*.test.cjs"},"dependencies":{"lucide-react":"^0.468.0","react":"^18.3.1","react-dom":"^18.3.1"},"devDependencies":{"@types/node":"^22.10.0","@types/react":"^18.3.17","@types/react-dom":"^18.3.5","@vitejs/plugin-react":"^4.3.4","electron":"^33.2.1","electron-builder":"^25.1.8","typescript":"^5.7.2","vite":"^6.0.5"},"build":{"appId":"dev.sentrix.eclipse","productName":"Sentrix Eclipse","directories":{"output":"dist"},"files":["build/**/*","electron/**/*","package.json"],"extraResources":[{"from":"scanner/target/release/sentrix-scanner.exe","to":"bin/sentrix-scanner.exe"}],"win":{"target":["nsis","portable"],"artifactName":"Sentrix-4.0-Eclipse-${version}-${arch}.${ext}"},"nsis":{"oneClick":false,"allowToChangeInstallationDirectory":true}}}
+{
+  "name": "sentrix-eclipse",
+  "version": "4.0.0",
+  "description": "Sentrix Eclipse desktop security workbench",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "start": "electron .",
+    "dist": "npm run build && electron-builder --win nsis portable --x64",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.17",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  },
+  "build": {
+    "appId": "dev.sentrix.eclipse",
+    "productName": "Sentrix Eclipse",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "build/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "scanner/target/release/sentrix-scanner.exe",
+        "to": "bin/sentrix-scanner.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Sentrix-4.0-Eclipse-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Sentrix-4.0-Eclipse-Portable-${version}-${arch}.${ext}"
+    }
+  }
+}
