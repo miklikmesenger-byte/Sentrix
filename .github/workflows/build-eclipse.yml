@@ -1,0 +1,38 @@
+name: Build Sentrix Eclipse
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Rust
+        run: rustup default stable
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build Rust scanner
+        run: cargo build --release --manifest-path scanner/Cargo.toml
+
+      - name: Build Windows installer
+        run: npm run dist
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sentrix-Eclipse-Windows
+          path: dist/*.exe
