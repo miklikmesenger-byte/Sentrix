@@ -1,6 +1,6 @@
 {
   "name": "sentrix-eclipse",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "Sentrix Eclipse desktop security workbench",
   "private": true,
   "main": "electron/main.cjs",
@@ -14,7 +14,8 @@
   "dependencies": {
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "electron-updater": "6.3.9"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -52,10 +53,20 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Sentrix-4.0-Eclipse-Setup-${version}-${arch}.${ext}"
+      "artifactName": "Sentrix-Eclipse-Setup-${version}-${arch}.${ext}",
+      "perMachine": false
     },
     "portable": {
-      "artifactName": "Sentrix-4.0-Eclipse-Portable-${version}-${arch}.${ext}"
-    }
+      "artifactName": "Sentrix-Eclipse-Portable-${version}-${arch}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "miklikmesenger-byte",
+        "repo": "Sentrix",
+        "releaseType": "release",
+        "private": false
+      }
+    ]
   }
 }
