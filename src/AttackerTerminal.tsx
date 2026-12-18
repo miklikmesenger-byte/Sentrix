@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './terminal.css';
+import OnlineTerminal from './OnlineTerminal';
 
 const evidence = {
   timeline: '18:02  Received FramePlus.jar in a chat\n18:05  Game started with the new mod\n18:06  CPU usage jumped to 94%',
@@ -11,6 +12,7 @@ const intro = 'Find the process behind the CPU spike. Review all three logs, the
 const help = 'timeline      Replay events\nprocesses     Compare CPU use and parent processes\nconnections   Match destinations to PIDs\nisolate PID   Contain a simulated process\nclear         Clear output only\nreset         Restart the case\n↑ / ↓         Recall commands';
 
 export default function AttackerTerminal() {
+  const [online,setOnline] = useState(false);
   const [lines, setLines] = useState([intro]);
   const [seen, setSeen] = useState<string[]>([]);
   const [solved, setSolved] = useState(false);
@@ -58,8 +60,13 @@ export default function AttackerTerminal() {
   }
 
   return <section className="lab">
-    <div className="kicker">OFFLINE SIMULATION / CASE 01</div>
+    <div className="kicker">{online ? 'ONLINE TOOLS' : 'OFFLINE SIMULATION / CASE 01'}</div>
     <h2>Attacker Terminal</h2>
+    <div className="lab-tools lab-switch">
+      <button aria-pressed={!online} onClick={()=>setOnline(false)}>Practice</button>
+      <button aria-pressed={online} onClick={()=>setOnline(true)}>Online</button>
+    </div>
+    {online ? <OnlineTerminal/> : <>
     <p>Suspicious Minecraft mod · Fictional logs only. Commands cannot affect your PC.</p>
     <div className="lab-console">
       <div className="lab-bar"><strong>FramePlus.jar</strong>
@@ -85,5 +92,6 @@ export default function AttackerTerminal() {
     </div>
     <div className="lab-tools">{commands.map(cmd =>
       <button key={cmd} onClick={() => run(cmd)}>{seen.includes(cmd) && '✓ '}{cmd}</button>)}</div>
+    </>}
   </section>;
 }
