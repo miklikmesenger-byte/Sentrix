@@ -1,0 +1,19 @@
+.lab {max-width:980px;margin:auto}
+.lab h2 {font-size:30px;margin:12px 0 6px}
+.lab p {color:#afbed3;font-size:14px;margin:0 0 24px}
+.lab-console {border:1px solid #2b405b;border-radius:16px;overflow:hidden;background:#050914}
+.lab-bar,.lab form,.lab-tools {display:flex;align-items:center;gap:12px}
+.lab-bar {justify-content:space-between;background:#101c2e;padding:16px 20px;font-size:13px}
+.lab-bar span,.lab-command,.lab label {color:var(--accent)}
+.lab-log,.lab form,.lab-tools {font:14px/1.6 Consolas,monospace}
+.lab-log {height:clamp(210px,38vh,520px);overflow:auto;padding:20px;white-space:pre-wrap;overflow-wrap:anywhere;color:#d6e1f4}
+.lab-command {margin-top:16px}
+.lab form {border-top:1px solid #22354c;padding:12px 18px}
+.lab input {background:transparent;flex:1;min-width:0;font:inherit;color:white;border:0;caret-color:var(--accent)}
+.lab input::placeholder {color:#8999b2}
+.lab input:focus {outline:none}
+.lab form:focus-within {border-color:var(--accent)}
+.lab-tools {flex-wrap:wrap;margin-top:16px;gap:8px}
+.lab button {font:inherit;border:1px solid #2c405b;background:#101c2e;color:#dae6fa;border-radius:7px;padding:5px 12px}
+.lab button:hover {border-color:var(--accent)}
+.lab form button {color:#061422;background:var(--accent);font-weight:bold}
