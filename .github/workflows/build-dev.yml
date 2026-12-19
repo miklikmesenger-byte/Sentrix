@@ -1,0 +1,98 @@
+name: Sentrix developer preview
+on:
+  push:
+    branches: [eclipse-dev]
+    paths-ignore: ['.github/workflows/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sentrix-dev
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/eclipse-dev'
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: version
+        name: Assign this preview a unique dev version
+        shell: pwsh
+        run: |
+          $base = node -p "require('./package.json').version.split('-')[0]"
+          if ($base -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a semantic version' }
+          $version = "$base-dev.$env:GITHUB_RUN_NUMBER"
+          npm pkg set "version=$version"
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - run: rustup default stable-x86_64-pc-windows-msvc
+      - run: cargo test --manifest-path scanner/Cargo.toml
+      - run: cargo build --release --manifest-path scanner/Cargo.toml
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run dist
+      - name: Verify the packaged scanner and assemble dev metadata
+        run: |
+          node scripts/verify-dev.cjs
+          node scripts/update-manifest.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sentrix-Dev-Windows
+          path: |
+            dist/Sentrix-Eclipse-Setup-*-dev.*-x64.exe
+            dist/Sentrix-Eclipse-Portable-*-dev.*-x64.exe
+            dist/dev.yml
+          if-no-files-found: error
+  prerelease:
+    if: github.ref == 'refs/heads/eclipse-dev'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sentrix-Dev-Windows
+          path: assets
+      - name: Publish only a verified developer prerelease
+        working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]]
+          tag="v$VERSION"
+          setup="Sentrix-Eclipse-Setup-$VERSION-x64.exe"
+          portable="Sentrix-Eclipse-Portable-$VERSION-x64.exe"
+          test -s "$setup"
+          test -s "$portable"
+          test -s dev.yml
+          test ! -f latest.yml
+          node -e 'const fs=require("node:fs"), c=require("node:crypto"); const m=JSON.parse(fs.readFileSync("dev.yml")); const f=process.argv[1];const b=fs.readFileSync(f);if(m.version!==process.env.VERSION||m.path!==f||m.sha512!==c.createHash("sha512").update(b).digest("base64")||m.files[0].sha512!==m.sha512||m.files[0].size!==b.length)throw Error("Dev manifest mismatch")' "$setup"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A release with this tag already exists. Preserving it."
+            exit 0
+          fi
+          gh release create "$tag" "$setup" "$portable" dev.yml -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sentrix Eclipse $VERSION" --notes "Developer preview. For testing only. Windows x64, unsigned. Use the portable file to try it without installing." --draft --prerelease --latest=false
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ' .[] | select(.tag_name == "v'"$VERSION"'")' > release.json
+          python3 - "$setup" "$portable" dev.yml <<'PY'
+          import hashlib, json, os, pathlib, sys
+          release = json.loads(pathlib.Path("release.json").read_text())
+          assert release["draft"] and release["prerelease"]
+          assert release["target_commitish"] == os.environ["GITHUB_SHA"]
+          files = {f["name"]: f for f in release["assets"]}
+          assert set(files) == set(sys.argv[1:])
+          for name, entry in files.items():
+              p = pathlib.Path(name)
+              assert p.stat().st_size == entry["size"]
+              assert "sha256:"+hashlib.sha256(p.read_bytes()).hexdigest() == entry["digest"]
+          PY
+          gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
