@@ -1,3 +1,4 @@
+mod archive;
 use aho_corasick::AhoCorasick;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -59,7 +60,7 @@ fn kind(file: &mut (impl Read + Seek), size: u64) -> io::Result<String> {
         }
         return Ok("MZ file (missing or invalid PE header)".into());
     }
-    Ok(if b.starts_with(b"PK\x03\x04") {
+    Ok(if b.starts_with(b"PK\x03\x04") || b.starts_with(b"PK\x05\x06") {
         "ZIP container (JAR/APK/DOCX possible)"
     } else if b.starts_with(b"Rar!\x1a\x07") {
         "RAR archive"
@@ -115,6 +116,16 @@ fn analyze(
     if scanned != size {
         return Err(io::Error::other("File size changed during scan. Try again."));
     }
+    let archive = if format.starts_with("ZIP container") {
+        progress(size);
+        Some(archive::inspect(reader,size,rules,&mut hits))
+    } else { None };
+    let format = archive.as_ref().and_then(|v|v["kind"].as_str()).unwrap_or(&format);
+    let coverage = if archive.is_some() {
+        "Full-file SHA-256 plus raw bytes and one archive level. No files extracted or executed."
+    } else {
+        "Full-file SHA-256 and ASCII/UTF-16LE indicator scan. No unpacking or execution."
+    };
     let indicators: Vec<_> = RULES.iter().zip(hits)
         .filter_map(|(&(label, _), matched)| matched.then_some(label)).collect();
     let risk = match indicators.len() { 0 => "no_matches", 1 => "notice", _ => "review" };
@@ -122,7 +133,7 @@ fn analyze(
         "path":path.to_string_lossy(), "size":size, "bytesScanned":scanned,
         "sha256":format!("{:x}",sha.finalize()), "format":format,
         "indicators":indicators, "risk":risk, "status":"complete",
-        "coverage":"Full-file SHA-256 and ASCII/UTF-16LE indicator scan. No unpacking or execution."
+        "coverage":coverage, "archive":archive
     }))
 }
 

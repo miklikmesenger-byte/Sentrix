@@ -76,3 +76,23 @@ test('Windows scanner must be present in CI and must scan all bytes of an EXE', 
   assert.ok(r[2].error);
   assert.equal(r[2].sha256,undefined);
 });
+
+test('compressed Fabric mod and damaged ZIP report real coverage without writing entries', {
+  skip: !fs.existsSync(bin) && !process.env.CI ? 'Build the native scanner to run the archive fixture' : false
+},async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sentrix-zip-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  // Deflated test strings only, including a one-level nested archive.
+  const bytes=Buffer.from('UEsDBBQAAAAIABOnk11Dv6ajBAAAAAIAAAAPAAAAZmFicmljLm1vZC5qc29uq64FAFBLAwQUAAAACAATp5Nd5enVfiYAAAAmAAAAEgAAAGV4YW1wbGUvVGVzdC5jbGFzc/MqLS5RSFTISCzKzUktLlYoSQXyi0uKMvPSFXzy0zPzFFwSSxIBUEsDBBQAAAAIABOnk10fJI2cUwAAAIcAAAAPAAAAbGlicy9uZXN0ZWQuamFyC/BmZhFhYGDgYBBePjn2kea/CH4gjxeIuYE4tSIxtyAnVa+kouT0GW9drUCP02s0NHW9WBkCvBmZRJhx64SBBkYGVHMCvFnZQEKMQGgJpC3AygBQSwECFAMUAAAACAATp5NdQ7+mowQAAAACAAAADwAAAAAAAAAAAAAAgAEAAAAAZmFicmljLm1vZC5qc29uUEsBAhQDFAAAAAgAE6eTXeXp1X4mAAAAJgAAABIAAAAAAAAAAAAAAIABMQAAAGV4YW1wbGUvVGVzdC5jbGFzc1BLAQIUAxQAAAAIABOnk10fJI2cUwAAAIcAAAAPAAAAAAAAAAAAAACAAYcAAABsaWJzL25lc3RlZC5qYXJQSwUGAAAAAAMAAwC6AAAABwEAAAAA','base64');
+  const mod=path.join(dir,'mod.bin'), broken=path.join(dir,'bad.zip');
+  fs.writeFileSync(mod,bytes);fs.writeFileSync(broken,bytes.subarray(0,45));
+  const [a,b]=await scanPaths(bin,[mod,broken],[],()=>{});
+  assert.equal(a.format,'Minecraft Fabric mod');
+  assert.equal(a.archive.checked,2);assert.equal(a.archive.skipped,1);
+  assert.equal(a.archive.partial,true);
+  assert.deepEqual(a.archive.matches,['example/Test.class']);
+  assert.match(a.archive.details[0],/nested archive/);
+  assert.deepEqual(a.indicators,['Credential storage reference']);
+  assert.equal(b.archive.partial,true);assert.equal(b.archive.checked,0);
+  assert.deepEqual(fs.readdirSync(dir).sort(),['bad.zip','mod.bin']);
+});

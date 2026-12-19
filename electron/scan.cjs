@@ -12,7 +12,7 @@ function isExcluded(file, exclusions, paths = path) {
   });
 }
 
-async function scanPaths(binary, paths, exclusions, notify, start = spawn) {
+async function scanPaths(binary, paths, exclusions, notify, start = spawn, signal) {
   if (!Array.isArray(paths) || !paths.length || paths.length > 128 ||
       paths.some(p => typeof p !== 'string' || !path.isAbsolute(p) || p.includes('\0'))) {
     throw Error('Select 1–128 local files or folders.');
@@ -28,7 +28,7 @@ async function scanPaths(binary, paths, exclusions, notify, start = spawn) {
       record({ path: p, status: 'excluded', risk: 'unassessed', error: 'Excluded in Settings. This path was skipped.' });
     } else picked.push(p);
   }
-  if (!picked.length) return reports;
+  if (!picked.length || signal?.aborted) return reports;
 
   // Only the packaged scanner runs. Selected files are arguments, never commands.
   const child = start(binary, ['scan', '--json-lines', ...picked], {
@@ -42,7 +42,7 @@ async function scanPaths(binary, paths, exclusions, notify, start = spawn) {
   child.stderr.setEncoding('utf8');
   child.stderr.on('data', chunk => { message = (message + chunk).slice(0, 2000); });
   lines.on('line', line => {
-    if (!line.trim()) return;
+    if (signal?.aborted || !line.trim()) return;
     let item;
     try { item = JSON.parse(line); } catch { malformed = true; return; }
     if (done !== null || !item) { malformed = true; return; }
@@ -55,13 +55,23 @@ async function scanPaths(binary, paths, exclusions, notify, start = spawn) {
       done = item.count;
     } else malformed = true;
   });
-  const code = await new Promise((resolve, reject) => {
+  // Stop only this child; never signal a scanned file or an unrelated process.
+  const stop = () => {
+    if (child.exitCode == null && !child.killed) child.kill();
+  };
+  const closed = new Promise((resolve, reject) => {
     child.once('error', reject);
     child.once('close', resolve);
     child.stdout.once('error', reject);
     child.stderr.once('error', reject);
     lines.once('error', reject);
   });
+  signal?.addEventListener('abort', stop, {once:true});
+  if (signal?.aborted) stop();
+  let code;
+  try { code = await closed; }
+  finally { signal?.removeEventListener('abort', stop); }
+  if (signal?.aborted) return reports;
   if (code !== 0) throw Error(message.trim() || 'The scanner stopped before finishing.');
   if (malformed || done !== received) throw Error('Incomplete scanner response. Run the scan again.');
   if (!received) throw Error('No files were found in the selected paths.');

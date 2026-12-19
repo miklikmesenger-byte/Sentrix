@@ -38,6 +38,9 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run dist
+      - name: Open the desktop app and exercise the scan workflow
+        timeout-minutes: 3
+        run: npm run smoke:desktop
       - name: Verify the packaged scanner and assemble dev metadata
         run: |
           node scripts/verify-dev.cjs
@@ -81,7 +84,7 @@ jobs:
             echo "A release with this tag already exists. Preserving it."
             exit 0
           fi
-          gh release create "$tag" "$setup" "$portable" dev.yml -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sentrix Eclipse $VERSION" --notes "Developer preview. For testing only. Windows x64, unsigned. Use the portable file to try it without installing." --draft --prerelease --latest=false
+          gh release create "$tag" "$setup" "$portable" dev.yml -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sentrix Eclipse $VERSION" --notes "Developer preview. Windows x64, unsigned. See README-ECLIPSE.md on this tag for changes and inspection limits. Use the portable file to try it without installing." --draft --prerelease --latest=false
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ' .[] | select(.tag_name == "v'"$VERSION"'")' > release.json
           python3 - "$setup" "$portable" dev.yml <<'PY'
           import hashlib, json, os, pathlib, sys

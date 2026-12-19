@@ -27,3 +27,15 @@ test('a completed no-match EXE scan is visibly distinct from failures and old sa
   }
   assert.match(result({status:'complete',risk:'review',indicators:['indicator']}),/REVIEW/);
 });
+test('archive warnings remain visible and searchable separately from matching indicators',()=>{
+  const item={path:'mod.jar',status:'complete',risk:'no_matches',archive:{
+    partial:true,checked:2,skipped:1,details:['extra.jar: nested archive, raw bytes only'],matches:[]}};
+  const html=result(item);
+  assert.match(html,/PARTIAL/);assert.match(html,/extra.jar/);assert.doesNotMatch(html,/>SCANNED</);
+  const filter=context.exports.includesResult;
+  assert.equal(filter(item,'Archives','MOD'),true);
+  assert.equal(filter(item,'Findings',''),false);
+  assert.equal(filter(item,'Partial / skipped',''),true);
+  assert.equal(filter({...item,risk:'review',indicators:['Login data']},'Findings','login'),true);
+  assert.equal(filter(item,'All','missing'),false);
+});

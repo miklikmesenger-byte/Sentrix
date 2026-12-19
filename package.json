@@ -1,6 +1,6 @@
 {
   "name": "sentrix-eclipse-dev",
-  "version": "4.3.1-dev.1",
+  "version": "4.3.1-dev.2",
   "description": "Sentrix Eclipse desktop security workbench",
   "private": true,
   "main": "electron/main.cjs",
@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "start": "electron .",
     "dist": "npm run build && electron-builder --win nsis portable --x64 --publish never",
+    "smoke:desktop": "electron scripts/smoke-desktop.cjs",
     "test": "node --test tests/*.test.cjs"
   },
   "dependencies": {

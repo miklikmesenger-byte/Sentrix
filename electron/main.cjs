@@ -12,7 +12,17 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 let win;
-let activeScans = 0;
+const {makeReport} = require('./report.cjs');
+const {checkSignature} = require('./signature.cjs');
+let currentScan = null;
+let signing = false;
+let recentFiles = new Map();
+
+function requireWindow(event) {
+  if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+      event.senderFrame !== win.webContents.mainFrame) throw Error('Use the Sentrix main window.');
+}
+app.on('before-quit',()=>currentScan?.abort());
 const {
   initUpdater
 } = require('./updater.cjs');
@@ -50,7 +60,9 @@ app.whenReady().then(() => {
     action: 'deny'
   }));
   win.webContents.on('will-navigate', e => e.preventDefault());
-  const updater = initUpdater(() => win, () => activeScans > 0);
+  win.webContents.on('render-process-gone', () => currentScan?.abort());
+  win.on('closed', () => currentScan?.abort());
+  const updater = initUpdater(() => win, () => !!currentScan || signing);
   win.webContents.once('did-finish-load', () => {
     setTimeout(() => updater.check(), 2500);
   });
@@ -92,15 +104,30 @@ ipcMain.handle('system-info', () => ({
   arch: os.arch()
 }));
 ipcMain.handle('scan-paths', async (event, paths) => {
-  if (!win || win.isDestroyed() || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) throw Error('Scan unavailable outside the main window.');
-  if (activeScans) throw Error('A scan is already running.');
+  requireWindow(event);
+  if (currentScan) throw Error('A scan is already running.');
   if (!fs.existsSync(bin())) throw Error('The Sentrix scanner is missing. Reinstall Sentrix or check your antivirus protection history.');
   const exclusions = read(data('settings.json'), {}).exclusions || [];
-  activeScans++;
+  const controller = new AbortController();
+  currentScan = controller;
+  recentFiles.clear();
+  let lastProgress = 0;
+  let processed = 0;
   try {
     const reports = await scanPaths(bin(), paths, exclusions, item => {
-      if (!event.sender.isDestroyed()) event.sender.send('scan-progress', item);
-    });
+      if (event.sender.isDestroyed() || controller.signal.aborted) return;
+      if (item.type === 'report') {
+        processed++;
+        const now = Date.now();
+        if (now - lastProgress < 100) return;
+        lastProgress = now;
+        event.sender.send('scan-progress', {type:'count', count:processed});
+      } else {
+        event.sender.send('scan-progress', {...item, count:processed});
+      }
+    }, undefined, controller.signal);
+    recentFiles = new Map(reports.filter(r=>r.status==='complete' && r.sha256).map(r=>[r.path,r.sha256]));
+    if (controller.signal.aborted) return {reports, stopped:true};
     try {
       write(data('history.json'), [{
         date: new Date().toISOString(),
@@ -111,10 +138,41 @@ ipcMain.handle('scan-paths', async (event, paths) => {
         type: 'history-error'
       });
     }
-    return reports;
+    return {reports, stopped:false};
   } finally {
-    activeScans--;
+    currentScan = null;
   }
+});
+ipcMain.handle('stop-scan', event => {
+  requireWindow(event);
+  if (!currentScan) return false;
+  currentScan.abort();
+  return true;
+});
+ipcMain.handle('check-signature', async (event,file,digest) => {
+  requireWindow(event);
+  if (typeof digest !== 'string' || recentFiles.get(file) !== digest) throw Error('Scan this file again to check its publisher.');
+  if (signing || currentScan) throw Error('Wait for the other check to finish.');
+  signing = true;
+  try { return await checkSignature(file,digest); }
+  finally { signing = false; }
+});
+ipcMain.handle('export-report', async (event,reports,stopped) => {
+  requireWindow(event);
+  const target = await dialog.showSaveDialog(win, {
+    title: 'Save scan report with filenames and hashes',
+    defaultPath: 'sentrix-scan-' + new Date().toISOString().replace(/[:.]/g,'-') + '.json',
+    filters: [{name:'JSON report',extensions:['json']}]
+  });
+  if (target.canceled || !target.filePath) return false;
+  if (path.extname(target.filePath).toLowerCase() !== '.json') throw Error('Choose a .json filename.');
+  try {
+    await fs.promises.writeFile(target.filePath,makeReport(reports,stopped),{encoding:'utf8',flag:'wx'});
+  } catch(e) {
+    if(e.code==='EEXIST') throw Error('Choose a new filename to avoid replacing an existing file.');
+    throw Error('The report could not be saved in this folder.');
+  }
+  return true;
 });
 ipcMain.handle('get-quarantine', () => read(data('vault/index.json'), []));
 ipcMain.handle('quarantine-file', (_e, p) => {

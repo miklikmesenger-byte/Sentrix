@@ -22,7 +22,11 @@ type API = {
   updates: UpdateAPI;
   selectFiles: () => Promise<string[]>;
   selectFolder: () => Promise<string[]>;
-  scan: (p: string[]) => Promise<Report[]>;
+  scan: (p: string[]) => Promise<{reports:Report[]; stopped:boolean}>;
+  onDropFiles: (fn:(paths:string[])=>void)=>()=>void;
+  stopScan: ()=>Promise<boolean>;
+  signature: (path:string,hash:string)=>Promise<{status:string;label:string;publisher:string}>;
+  exportReport: (items:Report[],stopped:boolean)=>Promise<boolean>;
   getHistory: () => Promise<Hist[]>;
   getSettings: () => Promise<Preferences>;
   saveSettings: (s: Preferences) => Promise<Preferences>;
@@ -67,6 +71,9 @@ export default function App() {
     [error, setError] = useState('');
   const [progress, setProgress] = useState('');
   const [completed, setCompleted] = useState(0);
+  const [stopped,setStopped] = useState(false);
+  const [stopping,setStopping] = useState(false);
+  const [historical,setHistorical] = useState(false);
   const [expanded, setExpanded] = useState(true);
   useEffect(() => {
     if (!api) return;
@@ -75,11 +82,12 @@ export default function App() {
     api.getQuarantine().then(setVault);
     api.systemInfo().then(setSys);
     return api.onProgress(m => {
-      if (m.type === 'report') {
-        setCompleted(n => n + 1);
+      if (m.type === 'count') {
+        setCompleted(m.count);
         setProgress('');
       } else if (m.type === 'progress') {
-        setProgress(fileName(m.path) + ' · ' + m.bytesScanned.toLocaleString() + ' / ' + m.size.toLocaleString() + ' bytes');
+        setCompleted(m.count);
+        setProgress(m.size === m.bytesScanned ? 'Checking archive contents · ' + fileName(m.path) : fileName(m.path) + ' · ' + m.bytesScanned.toLocaleString() + ' / ' + m.size.toLocaleString() + ' bytes');
       } else if (m.type === 'history-error') {
         setError('Results are ready, but Sentrix could not save the history.');
       }
@@ -104,9 +112,18 @@ export default function App() {
       setError('Select up to 128 paths or choose their folder.');
       return;
     }
+    setStopped(false);
+    setHistorical(false);
     setError('');
     setPaths(combined);
     setResults([]);
+  }
+  useEffect(() => api?.onDropFiles(addPaths), [api, busy, paths]);
+  async function stopScan() {
+    if (!api || !busy || stopping) return;
+    setStopping(true);
+    try { await api.stopScan(); }
+    catch (e) { setStopping(false); setError(String(e)); }
   }
   async function choose(folder = false) {
     if (!api || busy) return;
@@ -120,6 +137,9 @@ export default function App() {
   async function scan() {
     if (!api || !paths.length || busy) return;
     setBusy(true);
+    setHistorical(false);
+    setStopped(false);
+    setStopping(false);
     setError('');
     setResults([]);
     setProgress('');
@@ -127,14 +147,16 @@ export default function App() {
     setExpanded(false);
     try {
       const output = await api.scan(paths);
-      if (!output.length) throw Error('No files were scanned. Check the selection and exclusions in Settings.');
-      setResults(output);
-      setHistory(await api.getHistory());
+      if (!output.stopped && !output.reports.length) throw Error('No files were scanned. Check the selection and exclusions in Settings.');
+      setResults(output.reports);
+      setStopped(output.stopped);
+      if (!output.stopped) setHistory(await api.getHistory());
     } catch (e) {
       setError(String(e));
       setExpanded(true);
     } finally {
       setBusy(false);
+      setStopping(false);
     }
   }
   async function quarantine(path: string) {
@@ -161,13 +183,16 @@ export default function App() {
 <div className="panel selection">
   {expanded && !busy && <div className="drop">
     <UploadCloud size={38} />
-    <h2>Select files or folders</h2>
+    <h2>Drop files or folders here</h2>
     <p>Select Start scan to inspect files without running them.</p>
     <button className="primary" onClick={() => choose()}>Choose files</button>
     <button className="secondary" onClick={() => choose(true)}>Choose folder</button>
   </div>}
   {busy ? <div role="status" className="scan-status">
-    <strong>Scanning…</strong>
+    <div className="scan-live">
+      <strong>{stopping ? 'Stopping…' : 'Scanning…'}</strong>
+      <button className="secondary" disabled={stopping} onClick={stopScan}>Stop scan</button>
+    </div>
     <span>{progress || (completed ? completed.toLocaleString() + ' processed' : 'Opening selected files…')}</span>
     <progress aria-label="Scan in progress" />
   </div> : <>
@@ -175,6 +200,7 @@ export default function App() {
       <span>{paths.length} selected</span>
       {!expanded && <button className="secondary" onClick={() => setExpanded(true)}>Change selection</button>}
       {paths.length > 0 && <button className="secondary" onClick={() => {
+                  setStopped(false);
                   setPaths([]);
                   setResults([]);
                   setError('');
@@ -185,8 +211,11 @@ export default function App() {
     {expanded && <div className="paths">{paths.map(p => <div key={p}>{p}<button aria-label={'Remove ' + p} onClick={() => setPaths(a => a.filter(x => x !== p))}>×</button></div>)}</div>}
   </>}
 </div>
-<ScanResults reports={results} busy={busy} quarantine={quarantine} />
+ {stopped && <p className="warning" role="status">Scan stopped. Only finished results are shown. This partial scan was left out of history.</p>}
+{results.length>0&&<ScanResults reports={results} busy={busy} stopped={stopped} historical={historical} quarantine={quarantine} api={api} />}
 </>}{page === 'history' && <><h1>Scan <em>History</em></h1><div className="panel">{history.length ? history.map((h, i) => <button className="history" key={i} disabled={busy} onClick={() => {
+              setHistorical(true);
+              setStopped(false);
               setResults(h.reports);
               setPaths([]);
               setExpanded(false);
