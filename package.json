@@ -1,6 +1,6 @@
 {
-  "name": "sentrix-eclipse",
-  "version": "4.3.0",
+  "name": "sentrix-eclipse-dev",
+  "version": "4.3.1-dev.1",
   "description": "Sentrix Eclipse desktop security workbench",
   "private": true,
   "main": "electron/main.cjs",
@@ -28,8 +28,8 @@
     "vite": "^6.0.5"
   },
   "build": {
-    "appId": "dev.sentrix.eclipse",
-    "productName": "Sentrix Eclipse",
+    "appId": "dev.sentrix.eclipse.preview",
+    "productName": "Sentrix Eclipse Dev",
     "directories": {
       "output": "dist"
     },
