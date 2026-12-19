@@ -72,7 +72,13 @@ pub fn inspect(
     for index in 0..zip.len() {
         let (name, declared, encrypted) = match zip.by_index_raw(index) {
             Ok(raw) if raw.is_dir() => continue,
-            Ok(raw) => (entry_name(raw.name()),raw.size(),raw.encrypted()),
+            Ok(raw) => {
+                let name = match raw.name() {
+                    Ok(text) => entry_name(text.as_ref()),
+                    Err(_) => format!("Entry {} (undecodable name)", index+1),
+                };
+                (name, raw.size(), raw.encrypted())
+            }
             Err(_) => {
                 skipped+=1;
                 if details.len()<MAX_DETAILS {details.push(format!("Entry {}: unreadable header",index+1));}

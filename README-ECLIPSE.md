@@ -27,7 +27,7 @@ Choose **Settings → Log into Dev Mode** to enable developer update checks for 
 
 For an EXE, use **Choose files → Start scan**. Scanned means the check finished. A file with no matching indicators has not been verified safe. The current engine checks four static indicator patterns in ASCII and UTF-16LE across the full file and computes SHA-256. It does not unpack compressed installers. Older saved scans retain their original coverage.
 
-## Scanner update — developer preview 2
+## Scanner update — developer previews
 
 - Drop local files and folders into Sentrix, review the selection and select **Start scan**. **Stop scan** keeps completed results on screen and leaves an interrupted session out of history.
 - Search a result by name, hash or indicator. Filter findings, archive results or incomplete checks. JSON export includes all filenames, indicators and hashes. Local folders and raw error details are omitted. Review the report before sharing.

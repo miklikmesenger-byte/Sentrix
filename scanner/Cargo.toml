@@ -1,10 +1,10 @@
 [package]
 name = "sentrix-scanner"
-version = "4.3.1-dev.2"
+version = "4.3.1-dev.3"
 edition = "2021"
 [dependencies]
 aho-corasick = "1.1"
 sha2 = "0.10"
 serde_json = "1.0"
 walkdir = "2.5"
-zip = { version = ">=6, <10", default-features = false, features = ["deflate"] }
+zip = { version = "=9.10.0", default-features = false, features = ["deflate"] }

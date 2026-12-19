@@ -33,7 +33,7 @@ jobs:
           npm pkg set "version=$version"
           "version=$version" >> $env:GITHUB_OUTPUT
       - run: rustup default stable-x86_64-pc-windows-msvc
-      - run: cargo test --manifest-path scanner/Cargo.toml
+      - run: cargo test --release --manifest-path scanner/Cargo.toml
       - run: cargo build --release --manifest-path scanner/Cargo.toml
       - run: npm install --no-audit --no-fund
       - run: npm test

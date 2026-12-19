@@ -1,6 +1,6 @@
 {
   "name": "sentrix-eclipse-dev",
-  "version": "4.3.1-dev.2",
+  "version": "4.3.1-dev.3",
   "description": "Sentrix Eclipse desktop security workbench",
   "private": true,
   "main": "electron/main.cjs",
