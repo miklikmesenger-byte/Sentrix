@@ -1,8 +1,33 @@
-# Sentrix — Project Nova
-Created by MrMajk. Local-first security, system diagnostics and Minecraft toolbox.
+# Sentrix Eclipse
 
-## Latest: 3.5.0 — Project Nova
-- [Portable ZIP (recommended)](https://raw.githubusercontent.com/miklikmesenger-byte/Sentrix/main/downloads/Sentrix-3.5-Nova-Portable.zip)
+Created by MrMajk. Sentrix runs local file checks and helps diagnose Minecraft crashes on Windows 10 and 11 x64.
+
+**[Download the latest stable version](https://github.com/miklikmesenger-byte/Sentrix/releases/latest)** · [All releases](https://github.com/miklikmesenger-byte/Sentrix/releases) · [Stable source](https://github.com/miklikmesenger-byte/Sentrix/tree/eclipse-4.0) · [Developer source](https://github.com/miklikmesenger-byte/Sentrix/tree/eclipse-dev)
+
+## Windows x64 downloads for 4.4.0
+
+[Installer](https://github.com/miklikmesenger-byte/Sentrix/releases/download/v4.4.0/Sentrix-Eclipse-Setup-4.4.0-x64.exe) · [Portable ZIP](https://github.com/miklikmesenger-byte/Sentrix/releases/download/v4.4.0/Sentrix-Eclipse-Portable-4.4.0-x64.zip) · [Source ZIP](https://github.com/miklikmesenger-byte/Sentrix/archive/refs/tags/v4.4.0.zip) · [Release notes](https://github.com/miklikmesenger-byte/Sentrix/releases/tag/v4.4.0)
+
+## What's new in 4.4
+
+- Scan Downloads or Minecraft mods in one click. Inspect ZIP and JAR files up to two nested levels deep.
+- Check Minecraft logs locally and see the matching line and suggested fix.
+- Drop files and folders, check the publisher of an EXE, search your results and export reports.
+
+### Update from 4.3.0
+
+Open **Overview → Check for updates → Download update → Install and restart** in the installed app. Stay on the stable channel. No Dev Mode login is needed.
+
+For a new installation, open [the stable release](https://github.com/miklikmesenger-byte/Sentrix/releases/latest), expand **Assets** and choose the **Setup** EXE. For a portable copy, choose **Portable** and update it manually. Eclipse runs without Java.
+
+Windows builds are unsigned. Static checks can miss threats. Keep your antivirus enabled.
+
+[Read the Eclipse guide](https://github.com/miklikmesenger-byte/Sentrix/blob/eclipse-4.0/README-ECLIPSE.md) · [View the 4.4 developer preview](https://github.com/miklikmesenger-byte/Sentrix/releases/tag/v4.4.0-dev.4)
+
+---
+
+## Earlier version 3.5.0 — Project Nova
+- [Portable ZIP](https://raw.githubusercontent.com/miklikmesenger-byte/Sentrix/main/downloads/Sentrix-3.5-Nova-Portable.zip)
 - [Standalone JAR](https://raw.githubusercontent.com/miklikmesenger-byte/Sentrix/main/downloads/Sentrix-3.5-Nova.jar)
 - [Testing report](releases/3.5.0.md)
 
