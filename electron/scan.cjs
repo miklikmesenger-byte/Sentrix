@@ -32,6 +32,9 @@ async function scanPaths(binary, paths, exclusions, notify, start = spawn, signa
 
   // Only the packaged scanner runs. Selected files are arguments, never commands.
   const child = start(binary, ['scan', '--json-lines', ...picked], {
+    env: { ...process.env, SENTRIX_SCAN_EXCLUSIONS: JSON.stringify(
+      exclusions.filter(p => typeof p === 'string' && path.isAbsolute(p)).map(p => path.resolve(p))
+    ) },
     windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'pipe'],
   });
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });

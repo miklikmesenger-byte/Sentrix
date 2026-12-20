@@ -75,6 +75,7 @@ jobs:
           tag="v$VERSION"
           setup="Sentrix-Eclipse-Setup-$VERSION-x64.exe"
           portable="Sentrix-Eclipse-Portable-$VERSION-x64.exe"
+          bundle="Sentrix-Eclipse-Portable-$VERSION-x64.zip"
           test -s "$setup"
           test -s "$portable"
           test -s dev.yml
@@ -84,9 +85,19 @@ jobs:
             echo "A release with this tag already exists. Preserving it."
             exit 0
           fi
-          gh release create "$tag" "$setup" "$portable" dev.yml -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sentrix Eclipse $VERSION" --notes "Developer preview. Windows x64, unsigned. See README-ECLIPSE.md on this tag for changes and inspection limits. Use the portable file to try it without installing." --draft --prerelease --latest=false
+          python3 - "$portable" "$bundle" <<'PYZIP'
+          import hashlib, pathlib, sys, zipfile
+          portable = pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(sys.argv[2], "x", compression=zipfile.ZIP_STORED) as out:
+              out.write(portable, portable.name)
+          with zipfile.ZipFile(sys.argv[2]) as source:
+              assert source.namelist() == [portable.name]
+              assert hashlib.sha256(source.read(portable.name)).digest() == hashlib.sha256(portable.read_bytes()).digest()
+          print("Portable ZIP verified against the Windows binary")
+          PYZIP
+          gh release create "$tag" "$setup" "$portable" "$bundle" dev.yml -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sentrix Eclipse $VERSION" --notes "Developer preview. Windows x64, unsigned. See README-ECLIPSE.md on this tag for changes and inspection limits. Use the portable file to try it without installing." --draft --prerelease --latest=false
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ' .[] | select(.tag_name == "v'"$VERSION"'")' > release.json
-          python3 - "$setup" "$portable" dev.yml <<'PY'
+          python3 - "$setup" "$portable" "$bundle" dev.yml <<'PY'
           import hashlib, json, os, pathlib, sys
           release = json.loads(pathlib.Path("release.json").read_text())
           assert release["draft"] and release["prerelease"]

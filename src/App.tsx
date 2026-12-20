@@ -1,3 +1,5 @@
+import Minecraft, { type LogRequest, type Target } from './Minecraft';
+import { Blocks, Download } from 'lucide-react';
 import ScanResults, { fileName, type Report, type ScanMessage } from './ScanResults';
 import { version as appVersion } from '../package.json';
 import UpdatePanel, { type UpdateAPI } from './UpdatePanel';
@@ -20,6 +22,8 @@ type Preferences = {
 type API = {
   terminal: (action: 'monitor' | 'report' | 'feed' | 'quiz', value?: string) => Promise<string[]>;
   updates: UpdateAPI;
+  quickTarget: (target:Target)=>Promise<string>;
+  minecraftLog: LogRequest;
   selectFiles: () => Promise<string[]>;
   selectFolder: () => Promise<string[]>;
   scan: (p: string[]) => Promise<{reports:Report[]; stopped:boolean}>;
@@ -47,7 +51,7 @@ declare global {
     sentrix?: API;
   }
 }
-const nav = [['overview', 'Overview', LayoutDashboard], ['scanner', 'Universal Scanner', FileSearch], ['history', 'Scan History', History], ['quarantine', 'Quarantine', Lock], ['system', 'System Health', Monitor], ['terminal', 'Attacker Terminal', Terminal], ['settings', 'Settings', Settings]] as const;
+const nav = [['overview', 'Overview', LayoutDashboard], ['scanner', 'Universal Scanner', FileSearch], ['minecraft', 'Minecraft', Blocks], ['history', 'Scan History', History], ['quarantine', 'Quarantine', Lock], ['system', 'System Health', Monitor], ['terminal', 'Attacker Terminal', Terminal], ['settings', 'Settings', Settings]] as const;
 export default function App() {
   const api = window.sentrix;
   const [page, show] = useState('overview'),
@@ -134,8 +138,9 @@ export default function App() {
       setError(String(e));
     }
   }
-  async function scan() {
-    if (!api || !paths.length || busy) return;
+  async function scan(shortcut?:Target) {
+    if (!api || (!shortcut && !paths.length) || busy) return;
+    show('scanner');
     setBusy(true);
     setHistorical(false);
     setStopped(false);
@@ -146,7 +151,9 @@ export default function App() {
     setCompleted(0);
     setExpanded(false);
     try {
-      const output = await api.scan(paths);
+      const targets = shortcut ? [await api.quickTarget(shortcut)] : paths;
+      if (shortcut) setPaths(targets);
+      const output = await api.scan(targets);
       if (!output.stopped && !output.reports.length) throw Error('No files were scanned. Check the selection and exclusions in Settings.');
       setResults(output.reports);
       setStopped(output.stopped);
@@ -179,7 +186,13 @@ export default function App() {
     if (!api) return;
     setPrefs(await api.saveSettings(p));
   }
-  return <div className="shell"><aside><div className="logo"><div className="logoicon"><Shield /></div><div><b>SENTRIX<span>.</span></b><small>PROJECT ECLIPSE</small></div></div><div className="label">WORKSPACE</div>{nav.map(([key, title, Icon]) => <button key={key} className={'nav ' + (key === page ? 'active' : '')} onClick={() => show(key)}><Icon size={19} />{title}</button>)}<div className="bottom"><ShieldCheck size={24} /><b>LOCAL-FIRST SECURITY</b><p>Static analysis. Files stay on your machine.</p></div></aside><section className="area"><header><span>SENTRIX / {nav.find(n => n[0] === page)?.[1].toUpperCase()}</span><div className="online"><i /> {busy ? 'SCANNING' : api ? 'SCANNER READY' : 'DESKTOP APP REQUIRED'} <small>{appVersion} · ECLIPSE</small></div></header><div className="content">{error && <div className="error"><AlertCircle size={16} />{error}<button onClick={() => setError('')}>×</button></div>}{page === 'overview' && <><div className="hero"><div><div className="kicker">✦ NEXT GENERATION DEFENSE</div><h1>SECURITY<br /><em>OVERVIEW</em></h1><p>Your security workspace, redesigned. Analyze any file extension without executing it.</p><button className="primary" onClick={() => choose()} disabled={busy}>Choose files →</button><button className="secondary" onClick={() => choose(true)}>Choose folder</button></div><div className="radar"><div className="ring one" /><div className="ring two" /><div className="ring three" /><div className="sweep" /><ShieldCheck size={66} /></div></div><UpdatePanel api={api?.updates} /><h3>Security snapshot</h3><div className="cards"><Card title="FILES ANALYZED" value={history.reduce((a, b) => a + b.reports.filter(r => !r.error).length, 0).toString()} /><Card title="SCAN SESSIONS" value={history.length.toString()} /><Card title="QUARANTINED" value={vault.length.toString()} /><Card title="ENGINE" value="LOCAL" /></div><div className="panel"><h3>Quick actions</h3><div className="actions"><button onClick={() => choose()}><FileSearch /> Choose files</button><button onClick={() => choose(true)}><FolderOpen /> Choose folder</button><button onClick={() => show('history')}><History /> History</button></div></div></>}{page === 'scanner' && <><div className="heading"><span className="kicker">UNIVERSAL STATIC INSPECTION</span><h1>Universal <em>Scanner</em></h1><p>EXE · DLL · MSI · JAR · APK · PDF · ZIP · ANY EXTENSION</p></div>
+  useEffect(() => { document.querySelector('.content')?.scrollTo(0,0); }, [page]);
+  const shortcuts = <div className="shortcuts">
+    <button disabled={busy||!api} onClick={()=>scan('downloads')}><Download size={20}/>Scan Downloads<span>→</span></button>
+    <button disabled={busy||!api} onClick={()=>scan('mods')}><Blocks size={20}/>Scan Minecraft mods<span>→</span></button>
+  </div>;
+  return <div className="shell"><aside><div className="logo"><div className="logoicon"><Shield /></div><div><b>SENTRIX<span>.</span></b><small>PROJECT ECLIPSE</small></div></div><div className="label">WORKSPACE</div>{nav.map(([key, title, Icon]) => <button key={key} className={'nav ' + (key === page ? 'active' : '')} onClick={() => show(key)}><Icon size={19} />{title}</button>)}<div className="bottom"><ShieldCheck size={24} /><b>LOCAL-FIRST SECURITY</b><p>Static analysis. Files stay on your machine.</p></div></aside><section className="area"><header><span>SENTRIX / {nav.find(n => n[0] === page)?.[1].toUpperCase()}</span><div className="online"><i /> {busy ? 'SCANNING' : api ? 'SCANNER READY' : 'DESKTOP APP REQUIRED'} <small>{appVersion} · ECLIPSE</small></div></header><div className="content">{error && <div className="error"><AlertCircle size={16} />{error}<button onClick={() => setError('')}>×</button></div>}{page === 'overview' && <><div className="hero"><div><div className="kicker">✦ NEXT GENERATION DEFENSE</div><h1>SECURITY<br /><em>OVERVIEW</em></h1><p>Your security workspace, redesigned. Analyze any file extension without executing it.</p><button className="primary" onClick={() => choose()} disabled={busy}>Choose files →</button><button className="secondary" onClick={() => choose(true)}>Choose folder</button></div><div className="radar"><div className="ring one" /><div className="ring two" /><div className="ring three" /><div className="sweep" /><ShieldCheck size={66} /></div></div>{shortcuts}<UpdatePanel api={api?.updates} /><h3>Security snapshot</h3><div className="cards"><Card title="FILES ANALYZED" value={history.reduce((a, b) => a + b.reports.filter(r => !r.error).length, 0).toString()} /><Card title="SCAN SESSIONS" value={history.length.toString()} /><Card title="QUARANTINED" value={vault.length.toString()} /><Card title="ENGINE" value="LOCAL" /></div><div className="panel"><h3>Quick actions</h3><div className="actions"><button onClick={() => choose()}><FileSearch /> Choose files</button><button onClick={() => choose(true)}><FolderOpen /> Choose folder</button><button onClick={() => show('history')}><History /> History</button></div></div></>}{page === 'scanner' && <><div className="heading"><span className="kicker">UNIVERSAL STATIC INSPECTION</span><h1>Universal <em>Scanner</em></h1><p>EXE · DLL · MSI · JAR · APK · PDF · ZIP · ANY EXTENSION</p></div>
+{expanded && !busy && !paths.length && shortcuts}
 <div className="panel selection">
   {expanded && !busy && <div className="drop">
     <UploadCloud size={38} />
@@ -206,14 +219,15 @@ export default function App() {
                   setError('');
                   setExpanded(true);
                 }}>Clear</button>}
-      <button className="primary" disabled={!paths.length || !api} onClick={scan}>Start scan →</button>
+      <button className="primary" disabled={!paths.length || !api} onClick={()=>scan()}>Start scan →</button>
     </div>
     {expanded && <div className="paths">{paths.map(p => <div key={p}>{p}<button aria-label={'Remove ' + p} onClick={() => setPaths(a => a.filter(x => x !== p))}>×</button></div>)}</div>}
   </>}
 </div>
  {stopped && <p className="warning" role="status">Scan stopped. Only finished results are shown. This partial scan was left out of history.</p>}
 {results.length>0&&<ScanResults reports={results} busy={busy} stopped={stopped} historical={historical} quarantine={quarantine} api={api} />}
-</>}{page === 'history' && <><h1>Scan <em>History</em></h1><div className="panel">{history.length ? history.map((h, i) => <button className="history" key={i} disabled={busy} onClick={() => {
+</>}{page === 'minecraft' && <Minecraft read={api?.minecraftLog} scanning={busy} scanMods={()=>scan('mods')} chooseFolder={()=>choose(true)}/>}
+{page === 'history' && <><h1>Scan <em>History</em></h1><div className="panel">{history.length ? history.map((h, i) => <button className="history" key={i} disabled={busy} onClick={() => {
               setHistorical(true);
               setStopped(false);
               setResults(h.reports);
@@ -229,7 +243,7 @@ export default function App() {
               language: v
             })}>{prefs.language === v ? '✓ ' : ''}{v === 'en' ? 'English' : 'Slovenčina'}</button>)}<h3>Scanner exclusions</h3><p>One absolute path per line.</p><textarea value={prefs.exclusions.join('\n')} onChange={e => setPrefs({
               ...prefs,
-              exclusions: e.target.value.split('\n').filter(Boolean)
+              exclusions: e.target.value.split('\n')
             })} /><button className="primary" onClick={() => save(prefs)}>Save settings</button></div></>}<footer><CheckCircle2 size={14} /> SENTRIX ECLIPSE {appVersion} · LOCAL STATIC INSPECTION</footer></div></section></div>;
 }
 function Card({

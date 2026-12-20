@@ -15,7 +15,7 @@ function makeReport(reports, stopped) {
         : r.archive?.partial ? 'partial' : r.status || 'legacy',
       format: r.format, size: r.size, bytesScanned: r.bytesScanned,
       sha256: r.sha256, risk: r.risk, indicators: r.indicators,
-      archive: r.archive ? { checked:r.archive.checked, skipped:r.archive.skipped, partial:r.archive.partial } : undefined
+      archive: r.archive ? { checked:r.archive.checked, nested:r.archive.nested, skipped:r.archive.skipped, partial:r.archive.partial } : undefined
     })),
   },null,2)+'\n';
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AlertCircle, FileSearch, Download, Copy, ShieldCheck, ExternalLink } from 'lucide-react';
 
 type Archive = {
-  checked:number; skipped:number; partial:boolean; reason?:string;
+  checked:number; nested?:number; skipped:number; partial:boolean; reason?:string;
   details:string[]; matches:string[];
 };
 export type Report = {
@@ -74,7 +74,7 @@ function FileResult({r,api,busy,quarantine,historical}:Omit<Props,'reports'> & {
           : partial(r) ? 'No matches in the parts checked.' : 'No completed scan recorded.'}</small>
         {legacy && <small>Earlier scan · limited coverage. Rescan to check the full file.</small>}
         {r.archive && <div className="archive-line">
-          <small>{r.archive.checked.toLocaleString()} entries inspected · {r.archive.skipped.toLocaleString()} skipped or partial</small>
+          <small>{r.archive.checked.toLocaleString()} entries inspected{r.archive.nested ? ' · ' + r.archive.nested + ' nested archives opened' : ''} · {r.archive.skipped.toLocaleString()} skipped or partial</small>
           {r.archive.partial && <small className="limited">{r.archive.reason || 'Partial coverage. See scan details for skipped entries.'}</small>}
           {r.archive.matches.length>0 && <small>Matches in {r.archive.matches.join(', ')}</small>}
         </div>}

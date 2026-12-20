@@ -46,6 +46,8 @@ contextBridge.exposeInMainWorld('sentrix',{
     onState:cb=>listen('updates:state',cb)
   },
   onDropFiles,
+  quickTarget:target=>ipcRenderer.invoke('quick-target',target),
+  minecraftLog:source=>ipcRenderer.invoke('minecraft-log',source),
   selectFiles:()=>ipcRenderer.invoke('select-files'),
   selectFolder:()=>ipcRenderer.invoke('select-folder'),
   scan:paths=>ipcRenderer.invoke('scan-paths',paths),

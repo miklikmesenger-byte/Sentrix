@@ -122,7 +122,7 @@ fn analyze(
     } else { None };
     let format = archive.as_ref().and_then(|v|v["kind"].as_str()).unwrap_or(&format);
     let coverage = if archive.is_some() {
-        "Full-file SHA-256 plus raw bytes and one archive level. No files extracted or executed."
+        "Full-file SHA-256 and raw bytes. ZIP inspection supports two nested levels. No entries written to disk or executed."
     } else {
         "Full-file SHA-256 and ASCII/UTF-16LE indicator scan. No unpacking or execution."
     };
@@ -153,6 +153,13 @@ fn failure(path: &Path, error: impl ToString) -> Value {
     json!({"path":path.to_string_lossy(),"status":"error","risk":"unassessed","error":error.to_string()})
 }
 
+fn path_key(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    { PathBuf::from(path.to_string_lossy().to_lowercase()) }
+    #[cfg(not(windows))]
+    { path.to_path_buf() }
+}
+
 fn main() {
     let mut args = env::args_os().skip(1);
     if args.next().as_deref() != Some(std::ffi::OsStr::new("scan")) {
@@ -164,6 +171,14 @@ fn main() {
         eprintln!("No paths");
         std::process::exit(2)
     }
+    let exclusions = match env::var("SENTRIX_SCAN_EXCLUSIONS") {
+        Ok(data) => serde_json::from_str::<Vec<PathBuf>>(&data).unwrap_or_else(|_| {
+            eprintln!("Could not read the scanner exclusions.");
+            std::process::exit(2)
+        }),
+        Err(_) => Vec::new(),
+    };
+    let excluded: Vec<_> = exclusions.iter().filter(|p| p.is_absolute()).map(|p| path_key(p)).collect();
     let rules = matcher();
     let mut count = 0usize;
     let mut report = |item: Value| {
@@ -176,8 +191,17 @@ fn main() {
             continue;
         }
         let mut files = 0;
-        for entry in WalkDir::new(&root).follow_links(false) {
+        let mut walk = WalkDir::new(&root).follow_links(false).into_iter();
+        while let Some(entry) = walk.next() {
             match entry {
+                Ok(f) if !excluded.is_empty() && {
+                    let key = path_key(f.path());
+                    excluded.iter().any(|base| key.starts_with(base))
+                } => {
+                    if f.file_type().is_dir() { walk.skip_current_dir(); }
+                    report(json!({"path":f.path().to_string_lossy(),"status":"excluded",
+                        "risk":"unassessed","error":"Excluded in Settings. This path was skipped."}));
+                }
                 Ok(f) if f.file_type().is_file() => {
                     if files >= 100_000 {
                         report(failure(&root,"Folder limit reached. Remaining files were not scanned."));

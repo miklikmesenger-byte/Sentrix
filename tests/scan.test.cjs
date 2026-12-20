@@ -88,11 +88,65 @@ test('compressed Fabric mod and damaged ZIP report real coverage without writing
   fs.writeFileSync(mod,bytes);fs.writeFileSync(broken,bytes.subarray(0,45));
   const [a,b]=await scanPaths(bin,[mod,broken],[],()=>{});
   assert.equal(a.format,'Minecraft Fabric mod');
-  assert.equal(a.archive.checked,2);assert.equal(a.archive.skipped,1);
-  assert.equal(a.archive.partial,true);
+  assert.equal(a.archive.checked,4);assert.equal(a.archive.skipped,0);
+  assert.equal(a.archive.partial,false);assert.equal(a.archive.nested,1);
   assert.deepEqual(a.archive.matches,['example/Test.class']);
-  assert.match(a.archive.details[0],/nested archive/);
+  assert.deepEqual(a.archive.details,[]);
   assert.deepEqual(a.indicators,['Credential storage reference']);
   assert.equal(b.archive.partial,true);assert.equal(b.archive.checked,0);
   assert.deepEqual(fs.readdirSync(dir).sort(),['bad.zip','mod.bin']);
+});
+
+const native = {skip:!fs.existsSync(bin) && !process.env.CI ? 'Build the native scanner for this test' : false};
+test('folder scans prune excluded subtrees and files while scanning similar names',native,async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sentrix-scope-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const skip=path.join(dir,'private'),allowed=skip+'2',single=path.join(dir,'skip.exe');
+  fs.mkdirSync(skip);fs.mkdirSync(allowed);
+  fs.writeFileSync(path.join(skip,'secret.txt'),'ignored');
+  fs.writeFileSync(path.join(allowed,'visible.txt'),'available');
+  fs.writeFileSync(single,'ignored');
+  const r=await scanPaths(bin,[dir],[process.platform==='win32'?skip.toUpperCase():skip,single],()=>{});
+  assert.equal(r.length,3);
+  assert.deepEqual(r.filter(x=>x.status==='excluded').map(x=>x.path).sort(),[skip,single].sort());
+  assert.equal(r.find(x=>x.status==='complete').path,path.join(allowed,'visible.txt'));
+  assert.doesNotMatch(JSON.stringify(r),/secret\.txt/);
+});
+
+// Small deterministic single-member ZIP writer. The test data is inert text.
+function wrap(name,contents) {
+  const {crc32,deflateRawSync}=require('node:zlib');
+  const data=Buffer.from(contents), compressed=deflateRawSync(data), filename=Buffer.from(name);
+  const local=Buffer.alloc(30),central=Buffer.alloc(46),end=Buffer.alloc(22);
+  local.writeUInt32LE(0x04034b50,0);
+  local.writeUInt16LE(20,4);local.writeUInt16LE(8,8);local.writeUInt16LE(33,12);
+  local.writeUInt32LE(crc32(data),14);local.writeUInt32LE(compressed.length,18);
+  local.writeUInt32LE(data.length,22);local.writeUInt16LE(filename.length,26);
+  central.writeUInt32LE(0x02014b50,0);central.writeUInt16LE(20,4);
+  local.copy(central,6,4,30);
+  end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);
+  end.writeUInt32LE(central.length+filename.length,12);
+  end.writeUInt32LE(local.length+filename.length+compressed.length,16);
+  return Buffer.concat([local,filename,compressed,central,filename,end]);
+}
+test('two nested ZIP levels report the exact inner match and deeper levels stay partial',native,async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sentrix-nested-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const contained=wrap('libs/mod.jar',wrap('data.bin',wrap('info.txt','Inert Login Data test')));
+  assert.equal(contained.includes('Login Data'),false);
+  const paths=['example.zip','deep.jar','broken.zip','large.jar'].map(p=>path.join(dir,p));
+  fs.writeFileSync(paths[0],contained);
+  fs.writeFileSync(paths[1],wrap('extra.jar',contained));
+  fs.writeFileSync(paths[2],wrap('damaged.jar',Buffer.from([80,75,3,4,1,2,3])));
+  fs.writeFileSync(paths[3],wrap('huge.txt',Buffer.alloc(16*1024*1024+1)));
+  const [normal,deep,bad,large]=await scanPaths(bin,paths,[],()=>{});
+  assert.equal(normal.archive.checked,3);
+  assert.equal(normal.archive.nested,2);
+  assert.equal(normal.archive.partial,false);
+  assert.deepEqual(normal.archive.matches,['libs/mod.jar → data.bin → info.txt']);
+  assert.deepEqual(normal.indicators,['Credential storage reference']);
+  assert.equal(deep.archive.partial,true);assert.match(deep.archive.details[0],/two nested/);
+  assert.equal(bad.archive.partial,true);assert.match(bad.archive.details[0],/damaged.jar/);
+  assert.equal(large.archive.partial,true);assert.match(large.archive.details[0],/16 MiB/);
+  assert.equal(fs.readdirSync(dir).length,4);
 });

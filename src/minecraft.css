@@ -1,0 +1,51 @@
+.shortcuts, .mc-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+  margin:20px 0;
+}
+.shortcuts button, .mc-grid .panel {
+  background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 8%,#090f1a),#090f1a 72%);
+  border:1px solid color-mix(in srgb,var(--accent) 24%,#121929);
+  border-radius:15px;
+}
+.shortcuts button {
+  display:flex;
+  align-items:center;
+  gap:16px;
+  padding:18px 22px;
+  color:#e7f4ff;
+  font-weight:650;
+  font-size:14px;
+  transition:border-color .15s,transform .15s;
+}
+.shortcuts button:enabled:hover {
+  border-color:var(--accent);
+  transform:translateY(-2px);
+}
+.shortcuts svg,.mc-grid .panel>svg,.mc-report article>div:first-child,.mc-note svg {color:var(--accent)}
+.shortcuts button span {margin-left:auto;color:var(--accent)}
+.mc-grid .panel {margin:0;display:flex;flex-direction:column;align-items:flex-start}
+.mc-grid .panel>svg {width:30px;height:30px}
+.minecraft .panel h3 {margin:18px 0 0}
+.minecraft .panel p {font-size:14px;color:#b1c2d7;line-height:1.6}
+.mc-grid .panel p {margin:12px 0 20px;flex:1}
+.mc-grid .panel button {display:inline-flex;align-items:center;gap:8px;vertical-align:middle}
+.mc-report .kicker,.mc-note {display:flex;align-items:center;gap:10px}
+.mc-report article {display:grid;grid-template-columns:100px 1fr;border-top:1px solid #29394a;margin-top:18px;padding-top:18px}
+.mc-report article>div:first-child {font:13px/1.6 monospace}
+.mc-report article p {margin:6px 0}
+.mc-note {font-size:12px;line-height:1.6;color:#9eb3cc}
+.mc-note svg {flex-shrink:0}
+.mc-report p[role=alert],.mc-report p.warning {color:#ffd08c}
+@media (max-height:805px) {
+  aside {padding-top:18px}
+  aside .logo {margin-bottom:20px}
+  aside .nav {padding:10px 15px}
+  aside .bottom {padding:12px}
+  aside .bottom p {margin:0}
+}
+@media (max-width:1130px) {
+  .mc-grid {grid-template-columns:1fr}
+  .shortcuts button {padding:14px;gap:10px}
+}

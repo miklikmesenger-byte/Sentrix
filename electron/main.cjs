@@ -12,6 +12,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 let win;
+const {quickTarget, logRequest} = require('./minecraft.cjs');
 const {makeReport} = require('./report.cjs');
 const {checkSignature} = require('./signature.cjs');
 let currentScan = null;
@@ -80,6 +81,14 @@ ipcMain.handle('select-folder', async () => {
   });
   return r.canceled ? [] : r.filePaths;
 });
+ipcMain.handle('quick-target', (event, target) => {
+  requireWindow(event);
+  return quickTarget(app, target);
+});
+ipcMain.handle('minecraft-log', (event, source) => {
+  requireWindow(event);
+  return logRequest(app, dialog, win, source);
+});
 ipcMain.handle('get-history', () => read(data('history.json'), []));
 ipcMain.handle('get-settings', () => read(data('settings.json'), {
   accent: 'cyan',
@@ -90,7 +99,7 @@ ipcMain.handle('save-settings', (_e, v) => {
   const s = {
     accent: ['cyan', 'violet', 'green'].includes(v.accent) ? v.accent : 'cyan',
     language: v.language === 'sk' ? 'sk' : 'en',
-    exclusions: Array.isArray(v.exclusions) ? v.exclusions.filter(x => typeof x === 'string').slice(0, 100) : []
+    exclusions: Array.isArray(v.exclusions) ? v.exclusions.filter(x => typeof x === 'string' && x.trim()).map(x=>x.trim()).slice(0, 100) : []
   };
   write(data('settings.json'), s);
   return s;

@@ -1,6 +1,14 @@
-# Sentrix 4.0 — Project Eclipse
+# Sentrix 4.4 — Project Eclipse
 
-Initial working-source prototype: Electron + React + TypeScript frontend and Rust CLI static scanner. Java is not required.
+This Windows x64 developer preview uses Electron, React, TypeScript and a Rust static scanner. Sentrix runs without Java.
+
+## New in 4.4
+
+- Choose **Scan Downloads** or **Scan Minecraft mods** from Overview for an immediate folder scan. A shortcut replaces your selection. Folder scans respect excluded subfolders and files, and report them as skipped. Exclusions use absolute paths.
+- Use **Minecraft → Analyze latest.log** for the standard Minecraft Java Edition profile. For other launchers, use **Choose log** for an uncompressed UTF-8 .log or .txt file and **Choose folder** for mods or plugins.
+- The analyzer checks the last 2 MiB locally for eight common errors involving dependencies, Java versions, memory, mixins, missing classes, graphics, archives and server ports. It gives the first matching line for each issue and a troubleshooting suggestion. Large logs use relative line numbers. Raw log text stays out of the results and scan history.
+- Scan nested ZIP and JAR content in memory. Search for a matched inner filename in the results. A partial result identifies skipped entries or a limit reached. Scanning never launches the files.
+- The portable ZIP contains the standalone portable EXE. Extract it before running. For in-app updates use the developer installer.
 
 ## Available
 Unrestricted file picker, recursive folder scan, SHA-256 full-file hash, basic file signatures and suspicious-string indicators, saved history, quarantine/restore, basic machine health, cyan/violet/green themes.
@@ -9,12 +17,15 @@ Unrestricted file picker, recursive folder scan, SHA-256 full-file hash, basic f
 Full Minecraft Toolbox, Skin Studio, archive extraction, network monitoring, live CPU/GPU charts. Detection is **not** a reliable antivirus verdict. Unknown does not mean safe.
 
 ## Build
-Run in the `eclipse-4.0` branch:
+Run these commands on Windows in the `eclipse-dev` branch.
 
 ```powershell
 cargo build --release --manifest-path scanner/Cargo.toml
+cargo test --release --manifest-path scanner/Cargo.toml
 npm install
+npm test
 npm run dist
+npm run smoke:desktop
 ```
 
 GitHub Actions workflow on this branch builds installer and portable EXEs. Earlier versions on main are preserved.
@@ -33,4 +44,5 @@ For an EXE, use **Choose files → Start scan**. Scanned means the check finishe
 - Search a result by name, hash or indicator. Filter findings, archive results or incomplete checks. JSON export includes all filenames, indicators and hashes. Local folders and raw error details are omitted. Review the report before sharing.
 - Open **Scan details and SHA-256** to copy the digest or look it up on VirusTotal. The optional lookup opens your browser only after confirmation and sends the digest, never the file.
 - On a newly scanned local EXE, DLL or MSI, choose **Check publisher**. Windows checks the scanned file's SHA-256 again and uses Authenticode without launching the file. The trust provider may contact certificate services. Signature trust alone cannot determine safety.
-- ZIP, JAR and APK checks look one level deep, without writing entries to disk. The scanner recognizes common Fabric, Quilt, Forge, NeoForge and server plugin metadata. It examines stored and deflated members for the same static indicators as ordinary files. Embedded archives, encrypted files, unsupported formats and read failures are marked partial. Limits per archive are 256 MiB input, 8 MiB directory metadata, 4,096 entries, 16 MiB per entry, 96 MiB expanded total and up to ten entry names per detail list. Container bytes are still hashed and checked even if member inspection is limited.
+- ZIP, JAR and APK checks support stored and deflated entries and up to two nested archive levels. The scanner recognizes common Fabric, Quilt, Forge, NeoForge and server plugin metadata. Encrypted entries, unsupported formats, deeper archives and read failures produce partial results. The outer file still gets a raw byte scan and SHA-256.
+- Limits are 256 MiB for the outer archive, 8 MiB of directory metadata per container and 16 MiB per entry. All levels share limits of 64 containers (including the outer file), 4,096 entries and 96 MiB of expanded data. Each detail list shows up to ten names.

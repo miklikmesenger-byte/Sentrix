@@ -8,6 +8,18 @@ const assert = require('node:assert/strict');
 const {createHash} = require('node:crypto');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'sentrix-ui-'));
 app.setPath('userData',root);
+const downloads=path.join(root,'Downloads');
+const mods=path.join(root,'.minecraft','mods');
+const logs=path.join(root,'.minecraft','logs');
+for (const dir of [downloads,mods,logs]) fs.mkdirSync(dir,{recursive:true});
+app.setPath('appData',root);
+app.setPath('downloads',downloads);
+fs.writeFileSync(path.join(downloads,'download-demo.txt'),'local');
+fs.writeFileSync(path.join(mods,'mod-demo.txt'),'local');
+fs.writeFileSync(path.join(logs,'latest.log'),'PRIVATE\njava.lang.OutOfMemoryError: Java heap space\n');
+const custom=path.join(root,'report.txt');
+fs.writeFileSync(custom,'Incompatible mods found!');
+dialog.showOpenDialog=async()=>({canceled:false,filePaths:[custom]});
 app.disableHardwareAcceleration();
 const sample=path.join(root,'demo č [1].EXE');
 const report=path.join(root,'report.json');
@@ -63,9 +75,21 @@ async function run(win) {
   assert.equal(data.files[0].name,path.basename(sample));
   assert.equal(data.files[0].bytesScanned,bytes.length);
   assert.equal(JSON.stringify(data).includes('sentrix-ui-'),false);
+  await click('Overview');
+  await click('Scan Downloads');
+  await wait('document.querySelector(".scan-results .result b")?.textContent==="download-demo.txt"');
+  await click('Minecraft');
+  await click('Analyze latest.log');
+  await wait('document.querySelector(".mc-report")?.innerText.includes("Java memory issue")===true');
+  assert.equal(await js('document.querySelector(".mc-report").innerText.includes("PRIVATE")'),false);
+  await click('Choose log');
+  await wait('document.querySelector(".mc-report")?.innerText.includes("Missing or incompatible mods")===true');
+  await click('Scan mods');
+  await wait('document.querySelector(".scan-results .result b")?.textContent==="mod-demo.txt"');
+  assert.equal(fs.readFileSync(path.join(root,'history.json'),'utf8').includes('PRIVATE'),false);
   await click('Settings');
   await wait('!!document.querySelector("input[type=password]")');
-  console.log('Desktop smoke passed: real Electron preload drop, scan, SHA-256, filter, export, settings.');
+  console.log('Desktop smoke passed: real Electron preload drop, scan, SHA-256, filter, export, Downloads, Minecraft logs, mod scan, settings.');
 }
 app.once('browser-window-created',(_event,win)=>{
   win.webContents.once('did-finish-load',async()=>{
