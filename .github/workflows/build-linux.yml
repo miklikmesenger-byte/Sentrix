@@ -32,7 +32,7 @@ jobs:
       - name: Install Linux desktop test tools
         run: |
           sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -y xvfb xauth xdotool libgtk-3-0 libnss3 libasound2 libxss1 libxtst6 libgbm1 libx11-xcb1 libnotify4 libdrm2 libxkbcommon0 xdg-utils iproute2 librsvg2-bin desktop-file-utils
+          sudo apt-get -o Acquire::Retries=3 install -y xvfb xauth xdotool libgtk-3-0 libnss3 libasound2 libxss1 libxtst6 libgbm1 libx11-xcb1 libnotify4 libdrm2 libxkbcommon0 xdg-utils iproute2 librsvg2-bin desktop-file-utils libfuse2
           desktop-file-validate packaging/linux/sentrix-eclipse.desktop
       - name: Compile and test native scanner
         run: |
@@ -58,7 +58,14 @@ jobs:
           chmod +x "$image"
           "$image" --appimage-extract >/dev/null
           node scripts/verify-linux.cjs /opt/sentrix-eclipse squashfs-root
-          xvfb-run -a bash scripts/smoke-linux.sh /usr/bin/sentrix-eclipse "$PWD/squashfs-root/AppRun"
+          xvfb-run -a bash scripts/smoke-linux.sh /usr/bin/sentrix-eclipse
+          # The AppImage runtime normally sets these before launching AppRun.
+          # Reproduce that environment for the extracted payload on runners without FUSE.
+          APPDIR="$PWD/squashfs-root" APPIMAGE="$PWD/$image" OWD="$PWD" ARGV0="$PWD/$image" \
+            xvfb-run -a bash scripts/smoke-linux.sh "$PWD/squashfs-root/AppRun"
+          if [[ -c /dev/fuse && -r /dev/fuse && -w /dev/fuse ]] && command -v fusermount >/dev/null; then
+            xvfb-run -a bash scripts/smoke-linux.sh "$PWD/$image"
+          fi
           cd dist
           sha256sum "Sentrix-Eclipse-$VERSION-amd64.deb" "Sentrix-Eclipse-$VERSION-x86_64.AppImage" > SHA256SUMS
       - uses: actions/upload-artifact@v4
