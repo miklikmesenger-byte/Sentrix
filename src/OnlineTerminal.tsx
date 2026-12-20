@@ -29,7 +29,7 @@ export default function OnlineTerminal() {
       } catch {
         if (active) {
           setWatch(false);
-          setMessage('Connection monitor unavailable. Requires Windows and netstat.');
+          setMessage(window.sentrix?.platform==='linux' ? 'Connection monitor unavailable. Check that iproute2 is installed.' : 'Connection monitor unavailable. Requires Windows and netstat.');
         }
       }
     }
@@ -66,14 +66,14 @@ export default function OnlineTerminal() {
       <div className="lab-output" role="status">{message}</div>
     </div>
     <h3>Local TCP monitor</h3>
-    <p>Windows · Checks every 5 seconds while this view is open. New connections alone do not indicate malware. Data stays on this PC.</p>
+    <p>{window.sentrix?.platform==='linux'?'Linux':'Windows'} · Checks every 5 seconds while this view is open. New connections alone do not indicate malware. Data stays on this PC.</p>
     <button disabled={!api} onClick={()=>{setRows([]);setAlerts([]);setWatch(!watch)}}>
       {watch?'Stop monitoring':'Start monitoring'}
     </button>
     {watch && <div className="lab-output">
       <div aria-live="polite" className="lab-command">{alerts.join('\n') || 'Watching for new connections…'}</div>
       <h4>Established connections · {rows.length}</h4>
-      {rows.join('\n') || 'No established connections detected. Only English ESTABLISHED state labels are supported.'}
+      {rows.join('\n') || 'No established connections detected.'}
     </div>}
   </>;
 }

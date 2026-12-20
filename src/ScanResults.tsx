@@ -44,7 +44,7 @@ function FileResult({r,api,busy,quarantine,historical}:Omit<Props,'reports'> & {
   const badge=r.error ? (r.status==='excluded'?'SKIPPED':'READ ERROR') :
     flagged(r) ? (r.risk==='notice'?'NOTICE':'REVIEW') :
     partial(r) ? 'PARTIAL' : (r.status==='complete'||legacy) ? 'SCANNED' : 'INCOMPLETE';
-  const canVerify=!!api && !historical && /\.(exe|dll|msi)$/i.test(r.path) && !!r.sha256;
+  const canVerify=api?.platform === "win32" && !historical && /\.(exe|dll|msi)$/i.test(r.path) && !!r.sha256;
   async function act(action:'signature'|'copy'|'lookup') {
     if(!api || !r.sha256 || busy || working) return;
     setWorking(action);setMessage('');

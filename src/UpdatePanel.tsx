@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-export type UpdateState = { channel: 'stable'|'dev'|'locked'; phase: string; version: string; message: string; nextVersion?: string; percent?: number; notes?: string };
+export type UpdateState = { channel: 'stable'|'dev'|'locked'|'linux'; phase: string; version: string; message: string; nextVersion?: string; percent?: number; notes?: string };
 export type UpdateAPI = { login:(password:string)=>Promise<boolean>; logout:()=>Promise<UpdateState>; get:()=>Promise<UpdateState>; check:()=>Promise<UpdateState>; download:()=>Promise<UpdateState>; install:()=>Promise<UpdateState>; releases:()=>Promise<void>; onState:(cb:(state:UpdateState)=>void)=>()=>void };
 export default function UpdatePanel({api,settings=false}:{api?:UpdateAPI;settings?:boolean}) {
  const [state,setState]=useState<UpdateState|null>(null);
@@ -26,6 +26,14 @@ export default function UpdatePanel({api,settings=false}:{api?:UpdateAPI;setting
  const phase=state?.phase||'idle';
  const locked=pending||['checking','downloading','installing'].includes(phase);
  const developer = state?.channel === 'dev';
+ if(window.sentrix?.platform==='linux') return <section className="panel" aria-live="polite">
+   <div className="kicker">ECLIPSE UPDATES · LINUX X64</div>
+   <h3 style={{marginTop:12}}>Application updates {state?.version&&<small> · {state.version}</small>}</h3>
+   <p>{failure||state?.message||'Loading…'}</p>
+   <button className="secondary" disabled={!state||locked} onClick={()=>act('check')}>Check for updates</button>
+   <button className={phase==='available'?'primary':'secondary'} onClick={()=>api.releases().catch(e=>setFailure(String(e)))}>Linux downloads ↗</button>
+   <p>Install the newer .deb or replace your AppImage. Updates are manual on Linux.</p>
+ </section>;
  return <>
  {settings && <section className="panel dev-panel">
    <h3>{developer?'Dev Mode unlocked':'Log into Dev Mode'}</h3>

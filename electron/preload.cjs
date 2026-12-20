@@ -34,6 +34,7 @@ function onDropFiles(callback) {
 }
 
 contextBridge.exposeInMainWorld('sentrix',{
+  platform:typeof process === 'undefined' ? 'unknown' : process.platform,
   terminal:(action,value)=>ipcRenderer.invoke('terminal:action',action,value),
   updates:{
     login:password=>ipcRenderer.invoke('dev:login',password),

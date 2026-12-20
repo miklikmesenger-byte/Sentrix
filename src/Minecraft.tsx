@@ -4,7 +4,7 @@ import './minecraft.css';
 
 const guides = {
   java: ['Java version mismatch', 'Check the Java version required by your Minecraft version and mod loader. Select that runtime in the launcher profile.'],
-  memory: ['Java memory issue', 'Close other apps and check your launcher’s memory allocation. Leave enough RAM for Windows and test with fewer mods.'],
+  memory: ['Java memory issue', 'Close other apps and check your launcher’s memory allocation. Leave enough RAM for your system and test with fewer mods.'],
   mods: ['Missing or incompatible mods', 'Check the required dependencies in the launcher. Match each mod to your game version and loader.'],
   mixin: ['Mod injection conflict', 'Check the mod named near this line. Try a copy of the profile with recently added mods disabled, one at a time.'],
   class: ['A Java class could not load', 'Look near this line for a missing library or a mod for a different loader. This can also be a secondary warning.'],

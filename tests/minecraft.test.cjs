@@ -9,7 +9,7 @@ async function folders(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(),'sentrix-mc-'));
   t.after(()=>fs.rm(root,{recursive:true,force:true}));
   const downloads = path.join(root,'Downloads');
-  const app = {getPath:key=>({appData:root,downloads})[key]};
+  const app = {getPath:key=>({appData:process.platform==='linux'?path.join(root,'.config'):root,home:root,downloads})[key]};
   const mods = path.join(root,'.minecraft','mods');
   const logs = path.join(root,'.minecraft','logs');
   await fs.mkdir(downloads);

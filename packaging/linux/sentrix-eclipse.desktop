@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sentrix Eclipse
+Comment=Inspect local files and diagnose Minecraft crashes
+Exec=/usr/bin/sentrix-eclipse
+Icon=sentrix-eclipse
+Terminal=false
+Categories=Utility;Security;
+StartupWMClass=Sentrix Eclipse

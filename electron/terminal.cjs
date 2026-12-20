@@ -32,6 +32,19 @@ function parseConnections(output) {
   return [...rows];
 }
 
+// ss is run in read-only mode with numeric endpoints and no DNS lookups.
+function linuxConnections(output) {
+  const rows=new Set();
+  for (const line of output.split('\n')) {
+    const fields=line.trim().replace(/^ESTAB\s+/,'').split(/\s+/);
+    const peer=fields[3];
+    if(!/^\d+$/.test(fields[0]) || !/^\d+$/.test(fields[1]) || !/^[a-f\d:.%\[\]_-]+:\d+$/i.test(peer)) continue;
+    const pid=line.match(/\bpid=(\d+)\b/)?.[1] || '–';
+    rows.add('PID '+pid+'  '+peer);
+  }
+  return [...rows];
+}
+
 async function advisories(request = fetch) {
   const response = await request(feed, {redirect:'error',signal:AbortSignal.timeout(10000)});
   if (!response.ok) throw Error('Feed unavailable');
@@ -50,7 +63,13 @@ function installTerminal({ipcMain,shell,dialog},getWindow) {
         event.senderFrame !== win.webContents.mainFrame) throw Error('Invalid sender');
     if (action === 'feed') return advisories();
     if (action === 'monitor') {
-      if (process.platform !== 'win32') throw Error('Windows only');
+      if (process.platform === 'linux') {
+        const exe=['/usr/bin/ss','/bin/ss','/usr/sbin/ss','/sbin/ss'].find(p=>require('node:fs').existsSync(p));
+        if(!exe) throw Error('Install iproute2 for the local TCP monitor.');
+        const {stdout}=await promisify(execFile)(exe,['-Htnp','state','established'],{shell:false,timeout:4000,maxBuffer:4194304});
+        return linuxConnections(stdout);
+      }
+      if (process.platform !== 'win32') throw Error('Unsupported system');
       const exe = path.join(process.env.SystemRoot,'System32','netstat.exe');
       const {stdout} = await promisify(execFile)(exe,['-no'],{windowsHide:true, timeout:4000,maxBuffer:4194304});
       return parseConnections(stdout);
@@ -69,4 +88,4 @@ function installTerminal({ipcMain,shell,dialog},getWindow) {
     return ['Opened the VirusTotal report in your browser.'];
   });
 }
-module.exports = {installTerminal, report, parseConnections, advisories};
+module.exports = {installTerminal, report, parseConnections, linuxConnections, advisories};

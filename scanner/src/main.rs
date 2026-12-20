@@ -69,7 +69,12 @@ fn kind(file: &mut (impl Read + Seek), size: u64) -> io::Result<String> {
     } else if b.starts_with(b"%PDF") {
         "PDF"
     } else if b.starts_with(b"\x7fELF") {
-        "ELF executable"
+        if b.get(8..11) == Some(b"AI\x02") { "Linux AppImage (ELF)" }
+        else { "ELF executable" }
+    } else if b.starts_with(b"!<arch>\ndebian-binary") {
+        "Debian package (DEB)"
+    } else if b.starts_with(b"\xed\xab\xee\xdb") {
+        "RPM package"
     } else if b.starts_with(b"#!") {
         "Script"
     } else {
@@ -137,7 +142,16 @@ fn analyze(
     }))
 }
 
+#[cfg(target_os = "linux")]
+fn virtual_path(path: &Path) -> bool {
+    ["/proc", "/sys", "/dev"].iter().any(|base| path.starts_with(base))
+}
+
 fn scan(path: &Path, rules: &AhoCorasick) -> io::Result<Value> {
+    #[cfg(target_os = "linux")]
+    if virtual_path(&path.canonicalize()?) {
+        return Err(io::Error::other("Virtual system paths are skipped."));
+    }
     if !path.metadata()?.is_file() {
         return Err(io::Error::other("Not a regular file"));
     }
@@ -186,6 +200,11 @@ fn main() {
         count += 1;
     };
     for root in paths {
+        #[cfg(target_os = "linux")]
+        if root.canonicalize().map(|p| virtual_path(&p)).unwrap_or(false) {
+            report(failure(&root,"Virtual system paths are skipped."));
+            continue;
+        }
         if !root.is_dir() {
             report(scan(&root, &rules).unwrap_or_else(|e| failure(&root,e)));
             continue;
@@ -194,6 +213,11 @@ fn main() {
         let mut walk = WalkDir::new(&root).follow_links(false).into_iter();
         while let Some(entry) = walk.next() {
             match entry {
+                #[cfg(target_os = "linux")]
+                Ok(f) if virtual_path(f.path()) => {
+                    if f.file_type().is_dir() { walk.skip_current_dir(); }
+                    report(failure(f.path(),"Virtual system paths are skipped."));
+                }
                 Ok(f) if !excluded.is_empty() && {
                     let key = path_key(f.path());
                     excluded.iter().any(|base| key.starts_with(base))
@@ -234,6 +258,17 @@ mod tests {
         assert_eq!(result["indicators"].as_array().unwrap().len(),2);
         assert_eq!(result["risk"],"review");
         assert_eq!(result["format"],"Unknown / general data");
+    }
+
+    #[test]
+    fn linux_container_headers_are_distinct() {
+        for (input, label) in [
+            (b"\x7fELF\x02\x01\x01\0AI\x02".as_slice(), "Linux AppImage (ELF)"),
+            (b"!<arch>\ndebian-binary  ".as_slice(), "Debian package (DEB)"),
+            (b"\xed\xab\xee\xdb".as_slice(), "RPM package")
+        ] {
+            assert_eq!(kind(&mut Cursor::new(input), input.len() as u64).unwrap(), label);
+        }
     }
 
     #[test]

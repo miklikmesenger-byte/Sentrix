@@ -13,6 +13,7 @@ const mods=path.join(root,'.minecraft','mods');
 const logs=path.join(root,'.minecraft','logs');
 for (const dir of [downloads,mods,logs]) fs.mkdirSync(dir,{recursive:true});
 app.setPath('appData',root);
+if(process.platform==='linux') app.setPath('home',root);
 app.setPath('downloads',downloads);
 fs.writeFileSync(path.join(downloads,'download-demo.txt'),'local');
 fs.writeFileSync(path.join(mods,'mod-demo.txt'),'local');
@@ -65,7 +66,8 @@ async function run(win) {
   await wait('document.querySelector(".scan-results .badge")?.innerText==="SCANNED"');
   assert.equal(await js('document.querySelector(".scan-results code").textContent'),createHash('sha256').update(bytes).digest('hex'));
   await js('document.querySelector(".result summary").click()');
-  await wait('!!'+button('Check publisher'));
+  if(process.platform==='win32') await wait('!!'+button('Check publisher'));
+  else assert.equal(await js('Boolean('+button('Check publisher')+')'),false);
   await click('Findings');
   await wait('document.body.innerText.includes("No results match")');
   await click('All');
@@ -88,7 +90,8 @@ async function run(win) {
   await wait('document.querySelector(".scan-results .result b")?.textContent==="mod-demo.txt"');
   assert.equal(fs.readFileSync(path.join(root,'history.json'),'utf8').includes('PRIVATE'),false);
   await click('Settings');
-  await wait('!!document.querySelector("input[type=password]")');
+  if(process.platform==='linux') await wait('!!'+button('Linux downloads'));
+  else await wait('!!document.querySelector("input[type=password]")');
   console.log('Desktop smoke passed: real Electron preload drop, scan, SHA-256, filter, export, Downloads, Minecraft logs, mod scan, settings.');
 }
 app.once('browser-window-created',(_event,win)=>{

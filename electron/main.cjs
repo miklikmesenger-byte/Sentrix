@@ -26,7 +26,7 @@ function requireWindow(event) {
 app.on('before-quit',()=>currentScan?.abort());
 const {
   initUpdater
-} = require('./updater.cjs');
+} = process.platform === 'linux' ? require('./linux-updates.cjs') : require('./updater.cjs');
 const read = (p, f) => {
   try {
     return JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -38,10 +38,13 @@ const write = (p, v) => {
   fs.mkdirSync(path.dirname(p), {
     recursive: true
   });
-  fs.writeFileSync(p, JSON.stringify(v, null, 2));
+  fs.writeFileSync(p, JSON.stringify(v, null, 2), {mode:0o600});
 };
 const data = n => path.join(app.getPath('userData'), n);
-const bin = () => app.isPackaged ? path.join(process.resourcesPath, 'bin', 'sentrix-scanner.exe') : path.join(__dirname, '..', 'scanner', 'target', 'release', process.platform === 'win32' ? 'sentrix-scanner.exe' : 'sentrix-scanner');
+const engine = process.platform === 'win32' ? 'sentrix-scanner.exe' : 'sentrix-scanner';
+const bin = () => app.isPackaged
+  ? path.join(process.resourcesPath, 'bin', engine)
+  : path.join(__dirname, '..', 'scanner', 'target', 'release', engine);
 app.whenReady().then(() => {
   win = new BrowserWindow({
     width: 1400,
@@ -65,7 +68,7 @@ app.whenReady().then(() => {
   win.on('closed', () => currentScan?.abort());
   const updater = initUpdater(() => win, () => !!currentScan || signing);
   win.webContents.once('did-finish-load', () => {
-    setTimeout(() => updater.check(), 2500);
+    if (process.platform !== 'linux') setTimeout(() => updater.check(), 2500);
   });
 });
 app.on('window-all-closed', () => {
@@ -187,16 +190,22 @@ ipcMain.handle('get-quarantine', () => read(data('vault/index.json'), []));
 ipcMain.handle('quarantine-file', (_e, p) => {
   const s = fs.lstatSync(p);
   if (!s.isFile() || s.isSymbolicLink()) throw Error('Only regular files supported');
+  if (process.platform === 'linux' && s.nlink > 1) throw Error('This file has multiple hard links. Moving one link would leave the others in place.');
   const id = crypto.randomUUID();
   const dest = data('vault/' + id + '.isolated');
   fs.mkdirSync(path.dirname(dest), {
-    recursive: true
+    mode: 0o700, recursive: true
   });
   fs.renameSync(p, dest);
+  if (process.platform === 'linux') {
+    try { fs.chmodSync(dest, 0o600); }
+    catch (e) { fs.renameSync(dest, p); throw e; }
+  }
   const list = [{
     id,
     path: p,
     stored: dest,
+    mode: s.mode & 0o777,
     date: new Date().toISOString()
   }, ...read(data('vault/index.json'), [])];
   write(data('vault/index.json'), list);
@@ -211,6 +220,9 @@ ipcMain.handle('restore-file', (_e, id) => {
     recursive: true
   });
   fs.renameSync(item.stored, item.path);
+  if (process.platform === 'linux' && Number.isInteger(item.mode)) {
+    fs.chmodSync(item.path, item.mode & 0o777);
+  }
   const remaining = all.filter(v => v.id !== id);
   write(data('vault/index.json'), remaining);
   return remaining;

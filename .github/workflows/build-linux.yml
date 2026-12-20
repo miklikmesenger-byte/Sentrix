@@ -1,0 +1,119 @@
+name: Sentrix Linux
+on:
+  push:
+    branches: [eclipse-linux]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sentrix-linux
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/eclipse-linux'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: version
+        name: Select Linux revision
+        run: |
+          version=$(node -p "const p=require('./package.json');p.version+'-linux.'+p.linuxRevision")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-linux\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install Linux desktop test tools
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y xvfb xauth xdotool libgtk-3-0 libnss3 libasound2 libxss1 libxtst6 libgbm1 libx11-xcb1 libnotify4 libdrm2 libxkbcommon0 xdg-utils iproute2 librsvg2-bin desktop-file-utils
+          desktop-file-validate packaging/linux/sentrix-eclipse.desktop
+      - name: Compile and test native scanner
+        run: |
+          rustup default stable
+          cargo test --release --manifest-path scanner/Cargo.toml
+          cargo build --release --manifest-path scanner/Cargo.toml
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Package Linux AppImage and Debian installer
+        run: npm run dist:linux
+      - name: Exercise desktop scans with the real Linux preload
+        run: xvfb-run -a npm run smoke:desktop
+      - name: Install DEB and verify both native desktop packages
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          deb="dist/Sentrix-Eclipse-$VERSION-amd64.deb"
+          image="dist/Sentrix-Eclipse-$VERSION-x86_64.AppImage"
+          test "$(dpkg-deb -f "$deb" Architecture)" = amd64
+          sudo dpkg -i "$deb"
+          test "$(stat -c '%u:%a' /opt/sentrix-eclipse/chrome-sandbox)" = 0:4755
+          chmod +x "$image"
+          "$image" --appimage-extract >/dev/null
+          node scripts/verify-linux.cjs /opt/sentrix-eclipse squashfs-root
+          xvfb-run -a bash scripts/smoke-linux.sh /usr/bin/sentrix-eclipse "$PWD/squashfs-root/AppRun"
+          cd dist
+          sha256sum "Sentrix-Eclipse-$VERSION-amd64.deb" "Sentrix-Eclipse-$VERSION-x86_64.AppImage" > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sentrix-Eclipse-Linux
+          path: |
+            dist/Sentrix-Eclipse-*-amd64.deb
+            dist/Sentrix-Eclipse-*-x86_64.AppImage
+            dist/SHA256SUMS
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/eclipse-linux'
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sentrix-Eclipse-Linux
+          path: assets
+      - name: Verify the Linux draft and publish without changing Windows updates
+        working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-linux\.[0-9]+$ ]]
+          tag="v$VERSION"
+          deb="Sentrix-Eclipse-$VERSION-amd64.deb"
+          image="Sentrix-Eclipse-$VERSION-x86_64.AppImage"
+          test -s "$deb" && test -s "$image"
+          sha256sum -c SHA256SUMS
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Preserving existing Linux release or tag $tag"
+            exit 0
+          fi
+          gh release create "$tag" "$deb" "$image" SHA256SUMS -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sentrix Eclipse $VERSION for Linux x64" --notes-file ../LINUX.md --draft --prerelease --latest=false
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ' .[] | select(.tag_name == "v'"$VERSION"'")' > release.json
+          python3 - "$deb" "$image" SHA256SUMS <<'PY'
+          import hashlib, json, os, pathlib, sys
+          release = json.loads(pathlib.Path("release.json").read_text())
+          assert release["draft"] and release["prerelease"]
+          assert release["target_commitish"] == os.environ["GITHUB_SHA"]
+          files = {f["name"]: f for f in release["assets"]}
+          assert set(files) == set(sys.argv[1:])
+          for name, entry in files.items():
+              p = pathlib.Path(name)
+              assert p.stat().st_size == entry["size"]
+              assert "sha256:"+hashlib.sha256(p.read_bytes()).hexdigest() == entry["digest"]
+          PY
+          gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir downloaded
+          cmp SHA256SUMS downloaded/SHA256SUMS

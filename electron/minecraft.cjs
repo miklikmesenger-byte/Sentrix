@@ -37,7 +37,7 @@ function analyzeLog(text, truncated = false) {
 
 async function quickTarget(app, target) {
   if (target !== 'downloads' && target !== 'mods') throw Error('Unsupported scan shortcut.');
-  const folder = target === 'mods' ? path.join(app.getPath('appData'), '.minecraft', 'mods') : app.getPath('downloads');
+  const folder = target === 'mods' ? path.join(app.getPath(process.platform === 'linux' ? 'home' : 'appData'), '.minecraft', 'mods') : app.getPath('downloads');
   const stat = await fs.stat(folder).catch(()=>null);
   if (!stat?.isDirectory()) throw Error(target === 'mods'
     ? 'No default Minecraft mods folder found. Use Choose folder for a custom launcher.'
@@ -74,7 +74,7 @@ async function logRequest(app, dialog, win, source) {
     });
     if (selected.canceled || !selected.filePaths.length) return null;
     file = selected.filePaths[0];
-  } else file = path.join(app.getPath('appData'), '.minecraft', 'logs', 'latest.log');
+  } else file = path.join(app.getPath(process.platform === 'linux' ? 'home' : 'appData'), '.minecraft', 'logs', 'latest.log');
   try { return await readLog(file); }
   catch {
     throw Error(source === 'latest'
