@@ -12,5 +12,5 @@ const bytes = fs.readFileSync(installer);
 const sha512 = crypto.createHash('sha512').update(bytes).digest('base64');
 // JSON is valid YAML; pin metadata to the installer, never the portable executable.
 const info = {version, files:[{url:filename,sha512,size:bytes.length}],path:filename,sha512,releaseDate:new Date().toISOString()};
-fs.writeFileSync(path.join(dir,'latest.yml'),JSON.stringify(info,null,2)+'\n');
+fs.writeFileSync(path.join(dir, /-dev\.\d+$/.test(version) ? 'dev.yml' : 'latest.yml'),JSON.stringify(info,null,2)+'\n');
 console.log('Update manifest generated for '+filename);

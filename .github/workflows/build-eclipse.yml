@@ -1,42 +1,60 @@
 name: Build Sentrix Eclipse
 on:
-  workflow_dispatch:
   push:
     branches: [eclipse-4.0]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: eclipse-build-${{ github.ref }}
+  group: sentrix-stable
   cancel-in-progress: false
+
 jobs:
   build:
+    if: github.ref == 'refs/heads/eclipse-4.0'
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Setup Rust
-        run: rustup default stable-x86_64-pc-windows-msvc
-      - name: Build scanner
-        run: cargo build --release --manifest-path scanner/Cargo.toml
-      - name: Install npm packages
-        run: npm install --no-audit --no-fund
-      - name: Run tests
-        run: npm test
-      - name: Build installer and portable
-        run: npm run dist
-      - name: Generate update metadata
-        run: node scripts/update-manifest.cjs
-      - name: Upload Windows downloads
-        uses: actions/upload-artifact@v4
+      - id: version
+        name: Verify stable version
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable version' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - run: rustup default stable-x86_64-pc-windows-msvc
+      - run: cargo test --release --manifest-path scanner/Cargo.toml
+      - run: cargo build --release --manifest-path scanner/Cargo.toml
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run dist
+      - name: Open the desktop app and exercise the scan workflow
+        timeout-minutes: 3
+        run: npm run smoke:desktop
+      - name: Verify the packaged scanner and assemble stable metadata
+        run: |
+          node scripts/verify-stable.cjs
+          node scripts/update-manifest.cjs
+          node scripts/check-stable-feed.cjs
+      - name: Install 4.3.0 and verify the in-place upgrade
+        timeout-minutes: 5
+        shell: pwsh
+        env:
+          SENTRIX_UPGRADE_RUNNER: ${{ runner.environment }}
+        run: ./scripts/test-stable-upgrade.ps1
+      - uses: actions/upload-artifact@v4
         with:
           name: Sentrix-Eclipse-Windows
           path: |
-            dist/Sentrix-Eclipse-Setup-*.exe
-            dist/Sentrix-Eclipse-Portable-*.exe
+            dist/Sentrix-Eclipse-Setup-*-x64.exe
+            dist/Sentrix-Eclipse-Portable-*-x64.exe
             dist/latest.yml
           if-no-files-found: error
   release:
@@ -52,27 +70,76 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Sentrix-Eclipse-Windows
-          path: release-assets
-      - name: Publish new stable version without replacing existing releases
+          path: assets
+      - name: Verify the draft and publish the stable update
+        working-directory: assets
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          version="$(node -p "require('./package.json').version")"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Prerelease versions are not published to stable."
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$VERSION"
+          setup="Sentrix-Eclipse-Setup-$VERSION-x64.exe"
+          portable="Sentrix-Eclipse-Portable-$VERSION-x64.exe"
+          bundle="Sentrix-Eclipse-Portable-$VERSION-x64.zip"
+          test -s "$setup"
+          test -s "$portable"
+          test -s latest.yml
+          test ! -f dev.yml
+          node -e 'const fs=require("node:fs"), c=require("node:crypto"); const m=JSON.parse(fs.readFileSync("latest.yml")); const f=process.argv[1];const b=fs.readFileSync(f);if(m.version!==process.env.VERSION||m.path!==f||m.sha512!==c.createHash("sha512").update(b).digest("base64")||m.files[0].sha512!==m.sha512||m.files[0].size!==b.length)throw Error("Stable manifest mismatch")' "$setup"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A release with this tag already exists. Preserving it."
             exit 0
           fi
-          tag="v$version"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $tag already exists; not overwriting."
-            exit 0
+          test -s "../releases/$VERSION.md"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag $tag already exists. Preserving it."
+            exit 1
           fi
-          setup="release-assets/Sentrix-Eclipse-Setup-$version-x64.exe"
-          portable="release-assets/Sentrix-Eclipse-Portable-$version-x64.exe"
-          test -f "$setup"
-          test -f "$portable"
-          test -f release-assets/latest.yml
-          node -e 'const fs=require("fs"),crypto=require("crypto"),path=require("path"); const m=JSON.parse(fs.readFileSync("release-assets/latest.yml"));const f=process.argv[1];const b=fs.readFileSync(f);if(m.version!==require("./package.json").version||m.path!==path.basename(f)||m.sha512!==crypto.createHash("sha512").update(b).digest("base64")||m.files[0].sha512!==m.sha512||m.files[0].size!==b.length)throw Error("Manifest mismatch");' "$setup"
-          gh release create "$tag" "$setup" "$portable" release-assets/latest.yml --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sentrix Eclipse $version" --generate-notes --latest
+          python3 - "$portable" "$bundle" <<'PYZIP'
+          import hashlib, pathlib, sys, zipfile
+          portable = pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(sys.argv[2], "x", compression=zipfile.ZIP_STORED) as out:
+              out.write(portable, portable.name)
+          with zipfile.ZipFile(sys.argv[2]) as source:
+              assert source.namelist() == [portable.name]
+              assert hashlib.sha256(source.read(portable.name)).digest() == hashlib.sha256(portable.read_bytes()).digest()
+          print("Portable ZIP verified against the Windows binary")
+          PYZIP
+          gh release create "$tag" "$setup" "$portable" "$bundle" latest.yml -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sentrix Eclipse $VERSION" --notes-file "../releases/$VERSION.md" --draft --latest=false
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ' .[] | select(.tag_name == "v'"$VERSION"'")' > release.json
+          python3 - "$setup" "$portable" "$bundle" latest.yml <<'PY'
+          import hashlib, json, os, pathlib, sys
+          release = json.loads(pathlib.Path("release.json").read_text())
+          assert release["draft"] and not release["prerelease"]
+          assert release["target_commitish"] == os.environ["GITHUB_SHA"]
+          files = {f["name"]: f for f in release["assets"]}
+          assert set(files) == set(sys.argv[1:])
+          for name, entry in files.items():
+              p = pathlib.Path(name)
+              assert p.stat().st_size == entry["size"]
+              assert "sha256:"+hashlib.sha256(p.read_bytes()).hexdigest() == entry["digest"]
+          PY
+          gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false --latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$tag"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Verify the public update manifest
+        working-directory: assets
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/$GITHUB_REPOSITORY/releases"
+          for attempt in {1..10}; do
+            if curl -fsSL --max-time 15 -H 'Accept: application/json' "$base/latest" -o public-release.json &&
+              jq -e --arg tag "v$VERSION" '.tag_name == $tag' public-release.json >/dev/null &&
+              curl -fsSL --max-time 15 "$base/download/v$VERSION/latest.yml" -o public-update.yml &&
+              cmp -s public-update.yml latest.yml; then
+              echo "GitHub public stable feed and installer manifest verified for $VERSION"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "Public feed verification timed out."
+          exit 1
