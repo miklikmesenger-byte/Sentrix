@@ -13,4 +13,4 @@ for lib in kernel32 shell32 user32; do
   objcopy -O pe-x86-64 stub.o stub.obj
   ld -mi386pep --shared --out-implib "$lib.a" -o stub.dll stub.obj "$lib.def"
 done
-ld -mi386pep --subsystem windows -e start --no-insert-timestamp -s -o Sentrix-Mako.exe win.obj kernel32.a shell32.a user32.a
+ld -mi386pep --subsystem windows -e start --no-insert-timestamp -s -o Sentrix-Mod-Studio.exe win.obj kernel32.a shell32.a user32.a

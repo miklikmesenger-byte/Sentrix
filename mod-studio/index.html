@@ -1,8 +1,8 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Sentrix · Mako compatibility</title>
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Sentrix Mod Studio</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:5vh 5vw;max-width:1070px;background:#0c111b;color:#eff4ff;font:16px/1.48 system-ui}header{color:#6ee6cc;font:bold 13px monospace;letter-spacing:2px}h1{font-size:clamp(28px,5vw,46px);margin:18px 0 0;letter-spacing:-.04em}p,small,summary{color:#aabbd2}section,article{background:#151f2f;border:1px solid #29384f;border-radius:16px;padding:20px}section{margin:22px 0;border-color:#357668}h2,p{margin:6px 0 12px}button{background:#81efd2;border:none;color:#0c2425;border-radius:8px;font-weight:bold;padding:12px;cursor:pointer;margin:3px}button:disabled{opacity:.42;cursor:default}#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:12px}b{color:#86e6d3;font:13px monospace}summary{cursor:pointer}code,article{overflow-wrap:anywhere}#drop{border:2px dashed #38516d;padding:15px;margin-bottom:16px;border-radius:12px}#msg{display:block;color:#81efd2}h3{margin:8px 0}button.alt{background:#263950;color:white}
 </style>
-<header>SENTRIX MAKO 1.0 DEV &nbsp; / &nbsp; LOCAL TOOL</header><h1>Fabric to Mako</h1>
+<header>SENTRIX 1.0 DEV 2 &nbsp; / &nbsp; LOCAL TOOL</header><h1>Mod Studio</h1>
 <p>Experimental 1.21.11 · Reads Fabric metadata locally. No JAR runs here. Matches built-in features only, without translating Java code.</p>
 <div id="drop"><button id="pick">Choose Fabric JARs</button> or drop files here <button class="alt" id="reset">Show six examples</button><input id="jars" type=file multiple accept=".jar" hidden></div>
 <section id="panel"><b>APPLE­SKIN / PARTIAL MATCH</b><h2>Show saturation</h2><p>In Mako, press Right Shift and enable Saturation. This shows the value sent by the server. Food previews and tooltip changes are missing.</p>
@@ -49,5 +49,5 @@ async function scan(files){let rows=[];for(let f of files){try{rows.push(await r
 $('pick').onclick=()=>$('jars').click();$('jars').onchange=e=>scan(e.target.files);$('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();scan(e.dataTransfer.files)};$('reset').onclick=()=>draw(original);draw(original);
 let result;const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
 $('cfg').onchange=async e=>{let f=e.target.files[0];$('save').disabled=true;try{if(f.size>4194304)throw Error();let d=JSON.parse(await f.text());if(!obj(d.mods)||!obj(d.mods.saturation)||typeof d.mods.saturation.enabled!=='boolean')throw Error();d.mods.saturation.enabled=true;result=JSON.stringify(d,null,2);$('msg').textContent='Ready. Only the saturation toggle was set.';$('save').disabled=false}catch{$('msg').textContent='Select a Mako player JSON with an existing saturation toggle.'}};
-$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([result],{type:'application/json'}));a.download='mako-saturation.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([result],{type:'application/json'}));a.download='sentrix-saturation.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 </script>

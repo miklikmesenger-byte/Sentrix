@@ -1,11 +1,11 @@
-# Sentrix Mako 1.0 dev
+# Sentrix Mod Studio 1.0 dev 2
 
-[Windows x64 portable launcher](downloads/Sentrix-Mako.exe?raw=true) · [Linux Mint / Debian package](downloads/Sentrix-Mako.deb?raw=true) · [SHA-256](downloads/SHA256SUMS)
+[Windows x64 portable launcher](downloads/Sentrix-Mod-Studio.exe?raw=true) · [Linux Mint / Debian package](downloads/Sentrix-Mod-Studio.deb?raw=true) · [SHA-256](downloads/SHA256SUMS)
 
 Both launchers open the same offline page in your default browser. Use a recent browser with raw Deflate support. No account or running server required.
 
-* On Mint, download the DEB and run `sudo apt install ./Sentrix-Mako.deb` in the download folder. Find Sentrix Mako in the application menu.
-* On Windows, run the unsigned EXE. It writes the bundled page to `%LOCALAPPDATA%\Sentrix-Mako-1.0.html` on each launch. Remove that page and the launcher to uninstall.
+* On Mint, download the DEB and run `sudo apt install ./Sentrix-Mod-Studio.deb` in the download folder. Find Sentrix Mod Studio in the application menu.
+* On Windows, run the unsigned EXE. It writes the bundled page to `%LOCALAPPDATA%\Sentrix-Mod-Studio-1.0.html` on each launch. Remove that page and the launcher to uninstall.
 * Alternatively open a downloaded copy of index.html directly.
 
 The six initial examples illustrate Fabric mod compatibility for Mako 1.21.11. Drop Fabric JARs up to 64 MiB each to inspect metadata without running Java. This tool cannot translate Java into WebAssembly. For AppleSkin it can enable an existing saturation setting in a downloaded copy of your Mako JSON. Back up your original, close Mako and review the copy before replacing anything.

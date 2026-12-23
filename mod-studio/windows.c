@@ -12,7 +12,7 @@ extern void ExitProcess(DWORD);
 #include "page.h"
 void start(void){
     W path[300];
-    W *suffix=L"\\Sentrix-Mako-1.0.html";
+    W *suffix=L"\\Sentrix-Mod-Studio-1.0.html";
     DWORD count=0;
     if(SHGetFolderPathW(0,0x1c,0,0,path)==0){
         unsigned n=0;
@@ -26,6 +26,6 @@ void start(void){
                 ExitProcess(0);
         }
     }
-    MessageBoxW(0,L"Could not save or open the offline page. Check your default browser and Local AppData folder.",L"Sentrix Mako",16);
+    MessageBoxW(0,L"Could not save or open the offline page. Check your default browser and Local AppData folder.",L"Sentrix Mod Studio",16);
     ExitProcess(1);
 }
