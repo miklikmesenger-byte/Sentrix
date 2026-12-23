@@ -23,7 +23,24 @@ with tempfile.TemporaryDirectory() as temp:
         jar=root/'app.jar'
         with zipfile.ZipFile(jar,'w',fmt) as z:
             z.writestr('fabric.mod.json',json.dumps(examples[2]))
-        assert app['row'](app['inspect_jar'](jar))[2]=='Saturation MPK'
+        assert app['row'](app['inspect_jar'](jar))[2]=='Needs a port'
+    from unittest.mock import Mock,patch
+    lib=root/'library'
+    original_bytes=jar.read_bytes()
+    copy=app['capture'](jar,lib)
+    assert app['capture'](jar,lib)==copy
+    jar.unlink()
+    assert app['saved_paths'](lib)==[copy]
+    assert copy.read_bytes()==original_bytes
+    ui=Mock()
+    ui.selection.get_selected.return_value=([['','','','','',str(copy),'appleskin']],0)
+    ui.version_entry.get_text.return_value='1.8.9'
+    ui.pick.return_value=[str(root/'export')]
+    app['Studio'].save_jar(ui)
+    assert (root/'export.jar').read_bytes()==original_bytes
+    app['Studio'].export_mpk(ui)
+    ui.write_mpk.assert_not_called()
+    jar.write_bytes(original_bytes)
     mpk=app['mpk']
     try: mpk.embedded(jar)
     except ValueError: pass
@@ -32,6 +49,14 @@ with tempfile.TemporaryDirectory() as temp:
         assert source.testzip() is None
         for n in source.namelist(): z.writestr('peakstone/'+n,source.read(n))
     assert mpk.embedded(jar)[0]==mpk.saturation()
+    assert app['row'](app['inspect_jar'](jar))[2]=='Bundled port'
+    second=app['capture'](jar,lib)
+    assert second!=copy and len(app['saved_paths'](lib))==2
+    ui.selection.get_selected.return_value=([['','','','','',str(second),'appleskin']],0)
+    app['Studio'].export_mpk(ui)
+    ui.write_mpk.assert_called_once()
+    assert ui.write_mpk.call_args.args[1]==mpk.embedded(second)[0]
+    print('Saved original, deduplication, filename collision, JAR export and MPK routing passed')
     import io
     from unittest.mock import Mock,patch
     for target in (*mpk.TARGETS,'1.19.3','26.1'):
@@ -42,7 +67,8 @@ with tempfile.TemporaryDirectory() as temp:
         ui.pick.return_value=[str(dest)]
         with patch.object(Gtk,'MessageDialog') as dialog:
             dialog.return_value.run.return_value=Gtk.ResponseType.OK
-            app['Studio'].export_mpk(ui)
+            ui.write_mpk=lambda *args: app['Studio'].write_mpk(ui,*args)
+            app['Studio'].export_demo(ui)
         assert target in ui.pick.call_args.kwargs['filename']
         with zipfile.ZipFile(dest) as result:
             assert json.loads(result.read('manifest.json'))['game_versions']==[target]

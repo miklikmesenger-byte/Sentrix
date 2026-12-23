@@ -6,7 +6,7 @@ root=build/native
 mkdir -p "$root/DEBIAN" "$root/usr/share/applications" "$root/usr/share/sentrix-mod-studio" "$root/usr/bin"
 cat > "$root/DEBIAN/control" <<'END'
 Package: sentrix-mod-studio
-Version: 1.0.0~dev5
+Version: 1.0.0~dev6
 Architecture: all
 Maintainer: Sentrix <365615065+miklikmesenger-byte@users.noreply.github.com>
 Depends: python3 (>= 3.8), python3-gi, gir1.2-gtk-3.0
