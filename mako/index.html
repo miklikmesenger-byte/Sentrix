@@ -1,0 +1,53 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Sentrix · Mako compatibility</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:5vh 5vw;max-width:1070px;background:#0c111b;color:#eff4ff;font:16px/1.48 system-ui}header{color:#6ee6cc;font:bold 13px monospace;letter-spacing:2px}h1{font-size:clamp(28px,5vw,46px);margin:18px 0 0;letter-spacing:-.04em}p,small,summary{color:#aabbd2}section,article{background:#151f2f;border:1px solid #29384f;border-radius:16px;padding:20px}section{margin:22px 0;border-color:#357668}h2,p{margin:6px 0 12px}button{background:#81efd2;border:none;color:#0c2425;border-radius:8px;font-weight:bold;padding:12px;cursor:pointer;margin:3px}button:disabled{opacity:.42;cursor:default}#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:12px}b{color:#86e6d3;font:13px monospace}summary{cursor:pointer}code,article{overflow-wrap:anywhere}#drop{border:2px dashed #38516d;padding:15px;margin-bottom:16px;border-radius:12px}#msg{display:block;color:#81efd2}h3{margin:8px 0}button.alt{background:#263950;color:white}
+</style>
+<header>SENTRIX MAKO 1.0 DEV &nbsp; / &nbsp; LOCAL TOOL</header><h1>Fabric to Mako</h1>
+<p>Experimental 1.21.11 · Reads Fabric metadata locally. No JAR runs here. Matches built-in features only, without translating Java code.</p>
+<div id="drop"><button id="pick">Choose Fabric JARs</button> or drop files here <button class="alt" id="reset">Show six examples</button><input id="jars" type=file multiple accept=".jar" hidden></div>
+<section id="panel"><b>APPLE­SKIN / PARTIAL MATCH</b><h2>Show saturation</h2><p>In Mako, press Right Shift and enable Saturation. This shows the value sent by the server. Food previews and tooltip changes are missing.</p>
+<details><summary>Enable it in a copy of my settings</summary><p>Close Mako. Back up your player JSON from the Mako mods folder. On Linux, check <code>~/.config/mako-client/mods/</code>. Load that file below. Save the edited copy separately, then place it in the same folder under the original filename. It can affect both game versions.</p>
+<input type=file id="cfg" accept=".json"><button disabled id="save">Download edited copy</button><output id="msg"></output></details></section>
+<h3 id="count"></h3><div id="list"></div>
+<script>
+const $=id=>document.getElementById(id),original=[{"id": "architectury", "name": "Architectury", "version": "19.0.1", "depends": {"minecraft": "~1.21.11", "fabricloader": ">=0.15.4", "fabric-api": ">=0.127.0"}}, {"id": "chat_heads", "name": "Chat Heads", "version": "1.3.3", "depends": {"fabricloader": ">=0.17.3", "minecraft": "1.21.11"}}, {"id": "appleskin", "name": "AppleSkin", "version": "3.0.8+mc1.21.11", "depends": {"fabricloader": ">=0.15.10", "fabric-api": "*"}}, {"id": "badoptimizations", "name": "BadOptimizations", "version": "3.0.1", "depends": {"minecraft": ">=1.21.10 \u003c=1.21.11", "fabricloader": ">=0.15.0"}}, {"id": "bactromod", "name": "BactroMod", "version": "3.5", "depends": {"fabricloader": ">=0.18.4", "minecraft": "~1.21.11", "java": ">=21", "fabric-api": "*"}}, {"id": "cloth-config", "name": "Cloth Config v20", "version": "21.11.169", "depends": {"fabricloader": ">=0.14.0", "minecraft": ">=1.21.9-"}}];
+const rules=new Map(Object.entries({
+appleskin:['Partial match','Mako includes the Saturation widget. See the controls above.'],
+architectury:['Fabric library','Provides shared code for Java mods. Keep it with the Fabric instance.'],
+'cloth-config':['Fabric library','Builds Java settings screens. Mako has its own settings interface.'],
+chat_heads:['Needs a port','Player faces beside messages require changes to chat rendering and skin lookup.'],
+bactromod:['Needs a port','Includes low fire, fog and fullbright changes. These are outside the supported 1.21.11 menu in the checked source.'],
+badoptimizations:['Engine specific','These changes target Java game code. They cannot optimize the Rust engine directly.']}));
+function draw(rows){
+ $('list').replaceChildren();$('panel').hidden=!rows.some(x=>x.id==='appleskin');$('count').textContent=rows.length+' files';
+ for(const d of rows){
+ let [tag,desc]=rules.get(d.id)||['Unmapped',d.error||'No verified mapping for this mod ID.'];
+ let a=document.createElement('article');function add(t,v){let n=document.createElement(t);n.textContent=v;a.append(n);return n}
+ add('b',tag.toUpperCase());add('h3',d.name||d.id);add('small',d.version||'');add('p',desc);
+ let k=add('details',''),s=document.createElement('summary');s.textContent='Fabric requirements';k.append(s,document.createTextNode(Object.entries(d.depends||{}).map(([x,y])=>x+' '+y).join(' · ')||'Unavailable'));$('list').append(a)
+ }}
+async function read(f){
+ if(f.size>64*1024*1024)throw Error();
+ const buf=await f.arrayBuffer(),v=new DataView(buf),u=i=>v.getUint16(i,true),w=i=>v.getUint32(i,true),dec=new TextDecoder();
+ let i=buf.byteLength-22;while(i>=0&&i>=buf.byteLength-65557&&w(i)!==0x06054b50)i--;
+ if(i<0||w(i)!==0x06054b50)throw Error();
+ let p=w(i+16);
+ for(let j=0;j<u(i+10);j++){
+ if(w(p)!==0x02014b50)throw Error();
+ if(dec.decode(buf.slice(p+46,p+46+u(p+28)))==='fabric.mod.json'){
+ let l=w(p+42),start=l+30+u(l+26)+u(l+28),size=w(p+20);
+ if(size>524288||w(p+24)>524288||w(l)!==0x04034b50)throw Error();
+ let stream=f.slice(start,start+size).stream();
+ if(u(p+10)===8)stream=stream.pipeThrough(new DecompressionStream('deflate-raw'));else if(u(p+10)!==0)throw Error();
+ let r=stream.getReader(),out=new Uint8Array(524288),n=0;
+ while(true){let {done,value}=await r.read();if(done)break;if(n+value.length>out.length){await r.cancel();throw Error()}out.set(value,n);n+=value.length}
+ let d=JSON.parse(dec.decode(out.subarray(0,n)));if(typeof d.id!=='string')throw Error();return d
+ }p+=46+u(p+28)+u(p+30)+u(p+32)
+ }throw Error()
+}
+async function scan(files){let rows=[];for(let f of files){try{rows.push(await read(f))}catch{rows.push({name:f.name,error:'Cannot read Fabric metadata. Use a standard Fabric JAR up to 64 MiB.'})}}draw(rows)}
+$('pick').onclick=()=>$('jars').click();$('jars').onchange=e=>scan(e.target.files);$('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();scan(e.dataTransfer.files)};$('reset').onclick=()=>draw(original);draw(original);
+let result;const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+$('cfg').onchange=async e=>{let f=e.target.files[0];$('save').disabled=true;try{if(f.size>4194304)throw Error();let d=JSON.parse(await f.text());if(!obj(d.mods)||!obj(d.mods.saturation)||typeof d.mods.saturation.enabled!=='boolean')throw Error();d.mods.saturation.enabled=true;result=JSON.stringify(d,null,2);$('msg').textContent='Ready. Only the saturation toggle was set.';$('save').disabled=false}catch{$('msg').textContent='Select a Mako player JSON with an existing saturation toggle.'}};
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([result],{type:'application/json'}));a.download='mako-saturation.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+</script>

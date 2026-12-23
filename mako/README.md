@@ -1,0 +1,15 @@
+# Sentrix Mako 1.0 dev
+
+[Windows x64 portable launcher](downloads/Sentrix-Mako.exe?raw=true) · [Linux Mint / Debian package](downloads/Sentrix-Mako.deb?raw=true) · [SHA-256](downloads/SHA256SUMS)
+
+Both launchers open the same offline page in your default browser. Use a recent browser with raw Deflate support. No account or running server required.
+
+* On Mint, download the DEB and run `sudo apt install ./Sentrix-Mako.deb` in the download folder. Find Sentrix Mako in the application menu.
+* On Windows, run the unsigned EXE. It writes the bundled page to `%LOCALAPPDATA%\Sentrix-Mako-1.0.html` on each launch. Remove that page and the launcher to uninstall.
+* Alternatively open a downloaded copy of index.html directly.
+
+The six initial examples illustrate Fabric mod compatibility for Mako 1.21.11. Drop Fabric JARs up to 64 MiB each to inspect metadata without running Java. This tool cannot translate Java into WebAssembly. For AppleSkin it can enable an existing saturation setting in a downloaded copy of your Mako JSON. Back up your original, close Mako and review the copy before replacing anything.
+
+## Rebuild
+
+From this directory on x86-64 Debian 13 with GCC 14, GNU binutils, Python 3 and dpkg, run `sh build.sh`. Outputs are in build/. The Windows build uses the Microsoft x64 ABI and GNU PE linker. The temporary DLL stubs only generate import libraries and are never distributed. Run `node test.cjs` with Node 24 for offline logic and embedded file checks. For release testing also run the launcher on Windows and check desktop integration on Mint.
