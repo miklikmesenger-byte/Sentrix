@@ -1,7 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const html=fs.readFileSync('index.html','utf8')
 assert.ok(fs.readFileSync('build/Sentrix-Mod-Studio.exe').includes(html))
-assert.equal(fs.readFileSync('build/deb/usr/share/sentrix-mod-studio/index.html','utf8'),html)
 let nodes={},url
 class Element{
  children=[]

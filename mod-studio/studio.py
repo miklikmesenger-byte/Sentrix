@@ -1,0 +1,200 @@
+#!/usr/bin/python3 -I
+"""Sentrix Mod Studio for Linux. Reads metadata only."""
+import json
+import sys
+import zipfile
+from pathlib import Path
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gtk, Gdk, Gio, GLib
+
+EXAMPLES = Path('/usr/share/sentrix-mod-studio/examples.json')
+RULES = {
+    'appleskin': ('Partial match', 'Enable the Saturation widget with Right Shift in Mako, or export a settings copy below. Food previews and tooltips are separate features.'),
+    'architectury': ('Fabric library', 'Shared code for Java mods. Keep this library in your Fabric profile.'),
+    'cloth-config': ('Fabric library', 'These Java settings screens require Fabric. Use the built-in Mako settings instead.'),
+    'chat_heads': ('Needs a port', 'Player faces require chat rendering and skin lookup support.'),
+    'badoptimizations': ('Java only', 'Java engine optimizations do not apply to the Rust client.'),
+    'bactromod': ('Needs a port', 'Low fire, fog and fullbright have no verified mapping in this build.'),
+}
+
+def inspect_jar(path):
+    try:
+        if not path.is_file() or path.stat().st_size > 64*1024**2:
+            raise ValueError
+        with zipfile.ZipFile(path) as jar:
+            info = jar.getinfo('fabric.mod.json')
+            if max(info.file_size, info.compress_size) > 524288 or info.compress_type not in (0, 8):
+                raise ValueError
+            data = json.loads(jar.read(info))
+            if not isinstance(data, dict) or not isinstance(data.get('id'), str) or not data['id']:
+                raise ValueError
+            return data
+    except KeyError:
+        return dict(name=path.name, error='No fabric.mod.json at the root of this archive.')
+    except Exception:
+        return dict(name=path.name, error='Unreadable Fabric metadata. Choose a standard Fabric JAR up to 64 MiB.')
+
+def clean(value):
+    return str(value)[:300].replace('\x00', '').encode('utf-8','replace').decode().strip()
+
+def row(data):
+    key = clean(data.get('id',''))
+    status, note = RULES.get(key, ('Unmapped','No verified compatibility rule for this mod ID.'))
+    if 'error' in data:
+        status, note = 'Cannot read', clean(data['error'])
+    deps = data.get('depends')
+    requirements = ', '.join(clean(k)+' '+clean(v) for k,v in list(deps.items())[:25]) if isinstance(deps,dict) else ''
+    return (clean(data.get('name') or key), clean(data.get('version','')), status, note, requirements or 'None listed')
+
+def edited_copy(path):
+    if not path.is_file() or path.stat().st_size > 4194304:
+        raise ValueError
+    data = json.loads(path.read_text(encoding='utf-8'))
+    toggle = data['mods']['saturation']
+    if type(toggle['enabled']) is not bool:
+        raise ValueError
+    toggle['enabled'] = True
+    return json.dumps(data, indent=2, allow_nan=False) + '\n'
+
+def save_new(path, contents):
+    with path.open('x',encoding='utf-8') as f:
+        f.write(contents)
+
+class Studio(Gtk.Window):
+    def __init__(self):
+        super().__init__(title='Sentrix Mod Studio')
+        self.set_default_size(850, 610)
+        self.set_border_width(22)
+        self.connect('destroy', Gtk.main_quit)
+        css = Gtk.CssProvider()
+        css.load_from_data(b"""
+        #studio {background:#101622;color:#eff4ff;}
+        #studio label {color:#ced9e9;}
+        #studio #title {font-size:26px;font-weight:bold;color:white;}
+        #studio #accent {font-size:12px;font-weight:bold;color:#74e3ca;}
+        #studio button {background:#253449;border:0;border-radius:7px;box-shadow:none;padding:9px 14px;text-shadow:none;color:white;}
+        #studio button:hover {background:#38516b;}
+        #studio button#primary {background:#7be4ca;color:#101622;}
+        #studio button#primary:hover {background:#adfbe7;}
+        #studio treeview {background:#182335;color:#eef6ff;}
+        #studio treeview:selected {background:#225459;color:white;}
+        #studio treeview header button {border-radius:0;}
+        """)
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(),css,600)
+        self.set_name('studio')
+        box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12)
+        self.add(box)
+        def label(value,style=''):
+            w=Gtk.Label(label=value,xalign=0)
+            w.set_line_wrap(True)
+            w.set_max_width_chars(84)
+            if style: w.set_name(style)
+            box.pack_start(w,False,False,0)
+            return w
+        label('SENTRIX    /    FABRIC  1.21.11','accent')
+        label('Mod Studio','title')
+        label('Drop Fabric JARs here to check compatibility. Files stay local. No Java code runs.')
+        bar=Gtk.Box(spacing=10)
+        box.pack_start(bar,False,False,0)
+        for title,callback in [('Choose JARs',self.choose),('Show examples',self.examples),('Export saturation settings…',self.export)]:
+            btn=Gtk.Button(label=title)
+            if callback==self.choose: btn.set_name('primary')
+            btn.connect('clicked',callback)
+            bar.pack_start(btn,False,False,0)
+        self.status=label('', 'accent')
+        self.model=Gtk.ListStore(str,str,str,str,str)
+        table=Gtk.TreeView(model=self.model)
+        for i,title in enumerate(['Mod','Version','Compatibility']):
+            renderer=Gtk.CellRendererText()
+            renderer.set_property('ellipsize',3)
+            renderer.set_property('ypad',9)
+            renderer.set_property('xpad',12)
+            col=Gtk.TreeViewColumn(title,renderer,text=i)
+            col.set_min_width(145)
+            col.set_expand(True)
+            col.set_sort_column_id(i)
+            table.append_column(col)
+        scroll=Gtk.ScrolledWindow()
+        scroll.set_min_content_height(156)
+        scroll.add(table)
+        box.pack_start(scroll,True,True,0)
+        self.detail=label('')
+        self.req=label('')
+        self.selection=table.get_selection()
+        self.selection.connect('changed',self.selected)
+        self.drag_dest_set(Gtk.DestDefaults.ALL,[],Gdk.DragAction.COPY)
+        self.drag_dest_add_uri_targets()
+        self.connect('drag-data-received',self.drop)
+        self.examples()
+
+    def selected(self,selection):
+        model,it=selection.get_selected()
+        if it is not None:
+            self.detail.set_text(model[it][3])
+            self.req.set_text('Requirements  ·  '+model[it][4][:230])
+
+    def show_rows(self,items,source):
+        self.model.clear()
+        for item in items:
+            self.model.append(row(item))
+        self.status.set_text(f'{source}    /    {len(self.model)}')
+        if len(self.model): self.selection.select_path(Gtk.TreePath.new_first())
+
+    def examples(self,*args):
+        self.show_rows(json.loads(EXAMPLES.read_text(encoding='utf-8')), 'Example mods')
+
+    def load(self,paths):
+        if paths:
+            self.show_rows((inspect_jar(Path(p)) for p in paths), 'Selected files')
+
+    def drop(self,widget,context,x,y,data,info,time):
+        paths=[Gio.File.new_for_uri(u).get_path() for u in data.get_uris()]
+        self.load([p for p in paths if p])
+
+    def pick(self,title,pattern,save=False,multi=False):
+        action=Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN
+        dlg=Gtk.FileChooserDialog(title=title,transient_for=self,action=action)
+        dlg.add_buttons('Cancel',Gtk.ResponseType.CANCEL,'Save' if save else 'Open',Gtk.ResponseType.OK)
+        dlg.set_local_only(True)
+        if save: dlg.set_current_name('sentrix-saturation.json')
+        else: dlg.set_select_multiple(multi)
+        filt=Gtk.FileFilter()
+        filt.set_name(pattern)
+        filt.add_pattern(pattern)
+        filt.add_pattern(pattern.upper())
+        dlg.add_filter(filt)
+        try:
+            return dlg.get_filenames() if dlg.run()==Gtk.ResponseType.OK else []
+        finally:
+            dlg.destroy()
+
+    def choose(self,*args):
+        self.load(self.pick('Select Fabric mods','*.jar',multi=True))
+
+    def export(self,*args):
+        src=self.pick('Choose a Mako player settings JSON','*.json')
+        if not src: return
+        try:
+            updated=edited_copy(Path(src[0]))
+        except Exception:
+            self.status.set_text('Choose a player JSON with an existing mods.saturation.enabled switch.')
+            return
+        dest=self.pick('Save a separate copy under a new name','*.json',save=True)
+        if not dest: return
+        try:
+            save_new(Path(dest[0]),updated)
+            self.status.set_text('Saved a copy with saturation enabled. Original unchanged.')
+        except FileExistsError:
+            self.status.set_text('File already exists. Export again with a new filename.')
+        except OSError:
+            self.status.set_text('Unable to save. Choose a writable folder.')
+
+if __name__=='__main__':
+    GLib.set_application_name('Sentrix Mod Studio')
+    if not Gtk.init_check()[0]:
+        sys.exit('Open Sentrix Mod Studio from a graphical desktop.')
+    window=Studio()
+    window.show_all()
+    Gtk.main()
