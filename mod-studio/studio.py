@@ -10,8 +10,11 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, Gio, GLib
 
 EXAMPLES = Path('/usr/share/sentrix-mod-studio/examples.json')
+sys.path.insert(0,str(EXAMPLES.parent))
+import mpk
+
 RULES = {
-    'appleskin': ('Partial match', 'Enable the Saturation widget with Right Shift in Mako, or export a settings copy below. Food previews and tooltips are separate features.'),
+    'appleskin': ('Saturation MPK', 'Export a standalone saturation bar for 1.8.9. No previews or tooltips. For 1.21.11 use the built-in saturation setting instead.'),
     'architectury': ('Fabric library', 'Shared code for Java mods. Keep this library in your Fabric profile.'),
     'cloth-config': ('Fabric library', 'These Java settings screens require Fabric. Use the built-in Mako settings instead.'),
     'chat_heads': ('Needs a port', 'Player faces require chat rendering and skin lookup support.'),
@@ -65,7 +68,7 @@ def save_new(path, contents):
 class Studio(Gtk.Window):
     def __init__(self):
         super().__init__(title='Sentrix Mod Studio')
-        self.set_default_size(850, 610)
+        self.set_default_size(870, 660)
         self.set_border_width(22)
         self.connect('destroy', Gtk.main_quit)
         css = Gtk.CssProvider()
@@ -93,18 +96,18 @@ class Studio(Gtk.Window):
             if style: w.set_name(style)
             box.pack_start(w,False,False,0)
             return w
-        label('SENTRIX    /    FABRIC  1.21.11','accent')
+        label('SENTRIX    /    FABRIC JARs    /    LOCAL MPK  1.8.9','accent')
         label('Mod Studio','title')
-        label('Drop Fabric JARs here to check compatibility. Files stay local. No Java code runs.')
+        label('Drop Fabric JARs here. Export a supported feature or an embedded Peakstone port. Java code stays in the JAR.')
         bar=Gtk.Box(spacing=10)
         box.pack_start(bar,False,False,0)
-        for title,callback in [('Choose JARs',self.choose),('Show examples',self.examples),('Export saturation settings…',self.export)]:
+        for title,callback in [('Choose JARs',self.choose),('Show examples',self.examples),('Export MPK…',self.export_mpk),('Saturation JSON…',self.export)]:
             btn=Gtk.Button(label=title)
             if callback==self.choose: btn.set_name('primary')
             btn.connect('clicked',callback)
             bar.pack_start(btn,False,False,0)
         self.status=label('', 'accent')
-        self.model=Gtk.ListStore(str,str,str,str,str)
+        self.model=Gtk.ListStore(str,str,str,str,str,str,str)
         table=Gtk.TreeView(model=self.model)
         for i,title in enumerate(['Mod','Version','Compatibility']):
             renderer=Gtk.CellRendererText()
@@ -138,7 +141,7 @@ class Studio(Gtk.Window):
     def show_rows(self,items,source):
         self.model.clear()
         for item in items:
-            self.model.append(row(item))
+            self.model.append(row(item)+(item.get('_source_path',''),clean(item.get('id',''))))
         self.status.set_text(f'{source}    /    {len(self.model)}')
         if len(self.model): self.selection.select_path(Gtk.TreePath.new_first())
 
@@ -147,18 +150,18 @@ class Studio(Gtk.Window):
 
     def load(self,paths):
         if paths:
-            self.show_rows((inspect_jar(Path(p)) for p in paths), 'Selected files')
+            self.show_rows((dict(inspect_jar(Path(p)),_source_path=str(p)) for p in paths), 'Selected files')
 
     def drop(self,widget,context,x,y,data,info,time):
         paths=[Gio.File.new_for_uri(u).get_path() for u in data.get_uris()]
         self.load([p for p in paths if p])
 
-    def pick(self,title,pattern,save=False,multi=False):
+    def pick(self,title,pattern,save=False,multi=False,filename="sentrix-saturation.json"):
         action=Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN
         dlg=Gtk.FileChooserDialog(title=title,transient_for=self,action=action)
         dlg.add_buttons('Cancel',Gtk.ResponseType.CANCEL,'Save' if save else 'Open',Gtk.ResponseType.OK)
         dlg.set_local_only(True)
-        if save: dlg.set_current_name('sentrix-saturation.json')
+        if save: dlg.set_current_name(filename)
         else: dlg.set_select_multiple(multi)
         filt=Gtk.FileFilter()
         filt.set_name(pattern)
@@ -172,6 +175,44 @@ class Studio(Gtk.Window):
 
     def choose(self,*args):
         self.load(self.pick('Select Fabric mods','*.jar',multi=True))
+
+    def export_mpk(self,*args):
+        model,it=self.selection.get_selected()
+        if it is None:
+            self.status.set_text('Select a mod first.')
+            return
+        path,mod_id=model[it][5],model[it][6]
+        if mod_id=='appleskin':
+            contents=mpk.saturation()
+            filename='sentrix-saturation.mpk'
+            note='Export the Sentrix saturation bar for 1.8.9? This covers only the saturation display. It uses HUD and player state.'
+        elif path:
+            try:
+                contents,manifest=mpk.embedded(Path(path))
+                filename=manifest['id']+'.mpk'
+                note='Export an embedded third-party module for 1.8.9? Only install code you trust. Permissions: '+', '.join(manifest.get('permissions',[]))
+            except Exception as exc:
+                self.status.set_text(str(exc)[:155] if type(exc) is ValueError else 'Invalid embedded port. No MPK saved.')
+                return
+        else:
+            self.status.set_text('This example has no port. Choose AppleSkin or load a JAR with a bundled Peakstone module.')
+            return
+        confirm=Gtk.MessageDialog(transient_for=self,modal=True,message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.OK_CANCEL,text=note)
+        response=confirm.run()
+        confirm.destroy()
+        if response!=Gtk.ResponseType.OK: return
+        dest=self.pick('Save local mod package','*.mpk',save=True,filename=filename)
+        if not dest: return
+        out=Path(dest[0])
+        if out.suffix.lower()!='.mpk': out=Path(str(out)+'.mpk')
+        try:
+            with out.open('xb') as f: f.write(contents)
+            self.status.set_text('MPK saved. In the 1.8.9 launcher choose Mods → Add mod.')
+        except FileExistsError:
+            self.status.set_text('File already exists. Choose a new name.')
+        except OSError:
+            self.status.set_text('Unable to write the package. Check disk space and folder permissions.')
 
     def export(self,*args):
         src=self.pick('Choose a Mako player settings JSON','*.json')
