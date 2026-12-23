@@ -32,6 +32,38 @@ with tempfile.TemporaryDirectory() as temp:
         assert source.testzip() is None
         for n in source.namelist(): z.writestr('peakstone/'+n,source.read(n))
     assert mpk.embedded(jar)[0]==mpk.saturation()
+    import io
+    from unittest.mock import Mock,patch
+    for target in (*mpk.TARGETS,'1.19.3','26.1'):
+        ui=Mock()
+        ui.version_entry.get_text.return_value=target
+        ui.selection.get_selected.return_value=([['','','','','','','appleskin']],0)
+        dest=root/(target+'.mpk')
+        ui.pick.return_value=[str(dest)]
+        with patch.object(Gtk,'MessageDialog') as dialog:
+            dialog.return_value.run.return_value=Gtk.ResponseType.OK
+            app['Studio'].export_mpk(ui)
+        assert target in ui.pick.call_args.kwargs['filename']
+        with zipfile.ZipFile(dest) as result:
+            assert json.loads(result.read('manifest.json'))['game_versions']==[target]
+            assert result.read('mod.wasm')==mpk.saturation_wasm()
+    for bad in ('', '1.021.1', '1.x', '../1.2','1.2.3.4'):
+        try: mpk.saturation(bad)
+        except ValueError: pass
+        else: raise AssertionError(bad)
+    try: mpk.embedded(jar,'1.21.11')
+    except ValueError as exc: assert 'does not declare' in str(exc)
+    else: raise AssertionError('Mislabeled an existing port')
+    with zipfile.ZipFile(io.BytesIO(mpk.saturation())) as source,zipfile.ZipFile(jar,'w') as z:
+        for n in source.namelist():
+            data=source.read(n)
+            if n=='manifest.json':
+                manifest=json.loads(data)
+                manifest['game_versions']=['1.8.9','1.21.11']
+                data=json.dumps(manifest)
+            z.writestr(n,data)
+    assert mpk.embedded(jar,'1.21.11')[0]==mpk.saturation('1.21.11')
+    print('Version selection and export checks passed')
     jar.write_bytes(b'broken')
     assert app['row'](app['inspect_jar'](jar))[2]=='Cannot read'
     original=root/'original.json'

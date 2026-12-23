@@ -14,7 +14,7 @@ sys.path.insert(0,str(EXAMPLES.parent))
 import mpk
 
 RULES = {
-    'appleskin': ('Saturation MPK', 'Export a standalone saturation bar for 1.8.9. No previews or tooltips. For 1.21.11 use the built-in saturation setting instead.'),
+    'appleskin': ('Saturation MPK', 'Export a standalone saturation bar for the selected target. No previews or tooltips. For 1.21.11 use the built-in saturation setting instead.'),
     'architectury': ('Fabric library', 'Shared code for Java mods. Keep this library in your Fabric profile.'),
     'cloth-config': ('Fabric library', 'These Java settings screens require Fabric. Use the built-in Mako settings instead.'),
     'chat_heads': ('Needs a port', 'Player faces require chat rendering and skin lookup support.'),
@@ -96,14 +96,31 @@ class Studio(Gtk.Window):
             if style: w.set_name(style)
             box.pack_start(w,False,False,0)
             return w
-        label('SENTRIX    /    FABRIC JARs    /    LOCAL MPK  1.8.9','accent')
+        label('SENTRIX    /    FABRIC JARs    /    LOCAL MPK','accent')
         label('Mod Studio','title')
         label('Drop Fabric JARs here. Export a supported feature or an embedded Peakstone port. Java code stays in the JAR.')
+        targets=Gtk.Box(spacing=12)
+        box.pack_start(targets,False,False,0)
+        caption=Gtk.Label.new_with_mnemonic('_Minecraft version')
+        targets.pack_start(caption,False,False,0)
+        self.versions=Gtk.ComboBoxText.new_with_entry()
+        for version in mpk.TARGETS: self.versions.append_text(version)
+        self.versions.set_active(0)
+        self.version_entry=self.versions.get_child()
+        self.version_entry.set_width_chars(12)
+        self.version_entry.set_tooltip_text('Choose a preset or type an exact version.')
+        caption.set_mnemonic_widget(self.version_entry)
+        targets.pack_start(self.versions,False,False,0)
+        self.hint=Gtk.Label(xalign=0)
+        self.hint.set_line_wrap(True)
+        self.hint.set_max_width_chars(45)
+        targets.pack_start(self.hint,True,True,0)
         bar=Gtk.Box(spacing=10)
         box.pack_start(bar,False,False,0)
         for title,callback in [('Choose JARs',self.choose),('Show examples',self.examples),('Export MPK…',self.export_mpk),('Saturation JSON…',self.export)]:
             btn=Gtk.Button(label=title)
             if callback==self.choose: btn.set_name('primary')
+            if callback==self.export_mpk: self.mpk_button=btn
             btn.connect('clicked',callback)
             bar.pack_start(btn,False,False,0)
         self.status=label('', 'accent')
@@ -130,7 +147,21 @@ class Studio(Gtk.Window):
         self.drag_dest_set(Gtk.DestDefaults.ALL,[],Gdk.DragAction.COPY)
         self.drag_dest_add_uri_targets()
         self.connect('drag-data-received',self.drop)
+        self.version_entry.connect('changed',self.version_changed)
+        self.version_changed(self.version_entry)
         self.examples()
+
+    def version_changed(self,entry):
+        try:
+            target=mpk.validate_target(entry.get_text().strip())
+        except ValueError as exc:
+            self.hint.set_text(str(exc))
+            self.mpk_button.set_sensitive(False)
+            return
+        self.mpk_button.set_sensitive(True)
+        self.hint.set_text('Local MPK loader target. You can also type a version.' if target=='1.8.9'
+            else f'Experimental target {target}. In-game loading is unverified.')
+
 
     def selected(self,selection):
         model,it=selection.get_selected()
@@ -181,22 +212,25 @@ class Studio(Gtk.Window):
         if it is None:
             self.status.set_text('Select a mod first.')
             return
+        target=mpk.validate_target(self.version_entry.get_text().strip())
         path,mod_id=model[it][5],model[it][6]
         if mod_id=='appleskin':
-            contents=mpk.saturation()
-            filename='sentrix-saturation.mpk'
-            note='Export the Sentrix saturation bar for 1.8.9? This covers only the saturation display. It uses HUD and player state.'
+            contents=mpk.saturation(target)
+            filename=f'sentrix-saturation-{target}.mpk'
+            note=f'Export the Sentrix saturation bar for {target}? This covers only the saturation display. It uses HUD and player state.'
         elif path:
             try:
-                contents,manifest=mpk.embedded(Path(path))
-                filename=manifest['id']+'.mpk'
-                note='Export an embedded third-party module for 1.8.9? Only install code you trust. Permissions: '+', '.join(manifest.get('permissions',[]))
+                contents,manifest=mpk.embedded(Path(path),target)
+                filename=manifest['id']+'-'+target+'.mpk'
+                note=f'Export an embedded third-party module for {target}? Only install code you trust. Permissions: '+', '.join(manifest.get('permissions',[]))
             except Exception as exc:
                 self.status.set_text(str(exc)[:155] if type(exc) is ValueError else 'Invalid embedded port. No MPK saved.')
                 return
         else:
             self.status.set_text('This example has no port. Choose AppleSkin or load a JAR with a bundled Peakstone module.')
             return
+        if target!='1.8.9':
+            note+='\n\nExperimental export. This sets the package version field only. Your client may not load it.'
         confirm=Gtk.MessageDialog(transient_for=self,modal=True,message_type=Gtk.MessageType.QUESTION,
             buttons=Gtk.ButtonsType.OK_CANCEL,text=note)
         response=confirm.run()
@@ -208,7 +242,8 @@ class Studio(Gtk.Window):
         if out.suffix.lower()!='.mpk': out=Path(str(out)+'.mpk')
         try:
             with out.open('xb') as f: f.write(contents)
-            self.status.set_text('MPK saved. In the 1.8.9 launcher choose Mods → Add mod.')
+            self.status.set_text('MPK saved for 1.8.9. Choose Mods → Add mod.' if target=='1.8.9'
+                                 else f'Experimental MPK saved for {target}. In-game loading is unverified.')
         except FileExistsError:
             self.status.set_text('File already exists. Choose a new name.')
         except OSError:

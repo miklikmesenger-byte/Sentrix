@@ -79,12 +79,22 @@ def package(manifest,wasm,png):
             archive.writestr(zipfile.ZipInfo(key),data)
     return buf.getvalue()
 
-def saturation():
+TARGETS = ('1.8.9', '1.21.11', '1.21.4', '1.20.1', '1.16.5', '1.12.2')
+
+def validate_target(target):
+    part = r'(?:0|[1-9][0-9]{0,3})'
+    if not isinstance(target,str) or not re.fullmatch(part + r'(?:\.' + part + r'){1,2}', target):
+        raise ValueError('Enter an exact Minecraft version such as 1.21 or 1.21.11.')
+    return target
+
+def saturation(target='1.8.9'):
+    validate_target(target)
     return package(dict(id='sentrix-saturation',name='Sentrix Saturation',version='1.0.0',
-        content_type='mako_mod',mako_api=1,game_versions=['1.8.9'],entry='mod.wasm',
+        content_type='mako_mod',mako_api=1,game_versions=[target],entry='mod.wasm',
         permissions=['hud','player_state'],author='Sentrix'),saturation_wasm(),icon())
 
-def embedded(path):
+def embedded(path,target='1.8.9'):
+    validate_target(target)
     # Only export standalone ports with explicit metadata. No extra assets.
     with zipfile.ZipFile(path) as jar:
         for prefix in ('peakstone/', 'META-INF/peakstone/', ''):
@@ -99,14 +109,18 @@ def embedded(path):
             return jar.read(entry)
         m=json.loads(read('manifest.json',65536))
         permissions=m.get('permissions',[])
+        versions=m.get('game_versions')
+        if not isinstance(versions,list) or target not in versions:
+            raise ValueError(f'This port does not declare Minecraft {target}. Choose a version listed by its author.')
+        m['game_versions']=[target]
         if (m.get('content_type')!='mako_mod' or m.get('entry')!='mod.wasm' or m.get('mako_api')!=1
             or not isinstance(m.get('name'),str) or not m['name'].strip()
             or not re.fullmatch(r'(?!.*--)[a-z0-9][a-z0-9-]{0,38}[a-z0-9]',m.get('id',''))
             or not re.fullmatch(r'(?!.*\.\.)[0-9][A-Za-z0-9.+-]{0,63}',m.get('version',''))
-            or m.get('game_versions')!=['1.8.9'] or not isinstance(permissions,list)
+            or not isinstance(permissions,list)
             or not set(permissions)<={'hud','player_state','input','config'}
             or any(n.startswith(prefix+'assets/') for n in jar.namelist())):
-            raise ValueError('Requires a self-contained API 1 port for 1.8.9 with standard HUD permissions.')
+            raise ValueError('Requires a self-contained API 1 port with standard HUD permissions.')
         png=read('icon.png',1048576)
         if not png.startswith(bytes.fromhex('89504e470d0a1a0a0000000d494844520000008000000080')):
             raise ValueError('Port requires a 128 × 128 PNG icon.')

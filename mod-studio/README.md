@@ -2,7 +2,7 @@
 
 [Windows x64 portable launcher](downloads/Sentrix-Mod-Studio.exe?raw=true) · [Linux Mint / Debian package](downloads/Sentrix-Mod-Studio.deb?raw=true) · [SHA-256](downloads/SHA256SUMS)
 
-Linux dev 4 is a native Python GTK 3 application. Windows dev 2 opens the offline page in your default browser. No account or running server required.
+Linux dev 5 is a native Python GTK 3 application. Windows dev 2 opens the offline page in your default browser. No account or running server required.
 
 * On Mint, download the DEB and run `sudo apt install ./Sentrix-Mod-Studio.deb` in the download folder. Find Sentrix Mod Studio in the application menu.
 * On Windows, run the unsigned EXE. It writes the bundled page to `%LOCALAPPDATA%\Sentrix-Mod-Studio-1.0.html` on each launch. Remove that page and the launcher to uninstall.
@@ -12,9 +12,11 @@ The six initial examples illustrate Fabric mod compatibility for Mako 1.21.11. D
 
 ## Local MPK export on Linux
 
+Choose **Minecraft version** or type an exact numeric release. The default is 1.8.9. Other targets including 1.21.11 are experimental. The selection sets the MPK manifest and suggested filename. It does not change the game client, translate code or add loader support.
+
 Select AppleSkin in the examples or import its Fabric JAR. **Export MPK** builds [Sentrix Saturation](downloads/Sentrix-Saturation.mpk?raw=true), a separate HUD showing the server-provided saturation value on a 0–20 bar. It uses an independent implementation selected by Fabric ID. No AppleSkin code, tooltips or preview calculations are included.
 
-For other mods, export supports JARs already containing a standalone Peakstone API 1 module, manifest and icon at the root, in peakstone/ or META-INF/peakstone/. Required filenames are mod.wasm, manifest.json and icon.png. The port must target only 1.8.9, require no external assets, and use only HUD, input, player state or config permissions. Only import modules you trust. Extraction checks packaging, without running or certifying third-party code.
+For other mods, export supports JARs already containing a standalone Peakstone API 1 module, manifest and icon at the root, in peakstone/ or META-INF/peakstone/. Required filenames are mod.wasm, manifest.json and icon.png. The port must explicitly list the selected version in its manifest, require no external assets, and use only HUD, input, player state or config permissions. Only import modules you trust. Extraction checks packaging, without running or certifying third-party code.
 
 Use Mods → Add mod in a compatible 1.8.9 launcher. The [client loader](https://github.com/makoclient/makoclient/blob/main/crates/mako-client/src/peakstone_mods.rs) targets 1.8.9. For 1.21.11 try the built-in saturation setting. The generated module has been tested with simulated host functions only.
 
